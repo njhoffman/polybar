@@ -25,6 +25,12 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/pulseaudio`: Volume adjustments now preserve balance instead of volume ratios ([`#3123`](https://github.com/polybar/polybar/issues/3123), [`#3169`](https://github.com/polybar/polybar/pull/3169)) by [`@parmort`](https://github.com/parmort)
 - When the `-r` flag is provided, and RandR reports zero connected active screens, polybar will not restart. This fixes polybar dying on some laptops when the lid is closed. ([`#3078`](https://github.com/polybar/polybar/pull/3078))).
 
+### Fixed
+- `internal/xwindow`: The module would clobber the X11 event mask of the active window on focus changes, which could silently break `internal/xworkspaces`'s urgency hint tracking for that window
+  ([`#3122`](https://github.com/polybar/polybar/issues/3122),
+  [`#3248`](https://github.com/polybar/polybar/pull/3248))
+  by [@FrancisRussell](https://github.com/FrancisRussell).
+
 ## [3.7.2-nh.6] - 2026-11-27
 ### Security
 - Release workflow: the manual tag input and step outputs reach the shell and `github-script` through `env` instead of being pasted into the script, closing a script-injection path; the job declares `contents: write` (upstream PR [`#3252`](https://github.com/polybar/polybar/pull/3252)).
