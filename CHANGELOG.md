@@ -20,6 +20,11 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/pulseaudio`: Volume adjustments now preserve balance instead of volume ratios ([`#3123`](https://github.com/polybar/polybar/issues/3123), [`#3169`](https://github.com/polybar/polybar/pull/3169)) by [`@parmort`](https://github.com/parmort)
 - When the `-r` flag is provided, and RandR reports zero connected active screens, polybar will not restart. This fixes polybar dying on some laptops when the lid is closed. ([`#3078`](https://github.com/polybar/polybar/pull/3078))).
 
+## [3.7.2-nh.1] - 2026-11-27
+First release of the njhoffman/polybar fork, based on upstream master (3.7.2 plus the [Unreleased] changes above).
+### Added
+- `TODO.md` tracking fork work: upstream bugs and PRs to pull in, build fixes, and test gaps.
+
 ## [3.7.2] - 2024-08-17
 ### Fixed
 - `custom/script`: When a script with `tail = true` received multiple lines quickly, only the first would get displayed ([`#3117`](https://github.com/polybar/polybar/issues/3117), [`#3119`](https://github.com/polybar/polybar/pull/3119)) by [@Isak05](https://github.com/Isak05)

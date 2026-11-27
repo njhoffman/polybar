@@ -1,0 +1,59 @@
+# TODO
+
+Work list for the njhoffman/polybar fork (upstream: polybar/polybar). Built from a
+survey of the source, the upstream `hotfix/3.7.3` branch, and the upstream tracker
+(161 open issues, 62 labeled bug; 43 open PRs) as of the review date.
+
+Reviewed: 2026-11-27
+
+## 1. Release and versioning
+
+- [x] **Decide how the fork versions itself.** (p1) [chore] Decided: fork releases are annotated tags `v<upstream>-nh.<n>` (first: `v3.7.2-nh.1`); `version.txt` stays upstream's.
+    `CMakeLists.txt:29` builds the version from `git describe --tags`, so `polybar --version` reports the fork tag. When upstream releases a new version and we merge it, `n` restarts at 1 on the new base.
+- [ ] **Hotfix 3.7.3 is already folded into master.** (p2) [chore] Both commits on `hotfix/3.7.3` (790f1299 cstdint includes #3159, 2c9bde95 git top-level check #3156) are on master as e7cf47de and a66c5fd9.
+    Upstream has never tagged 3.7.3; the branch has been idle since 2024-09-14. Nothing needs merging; the branch can be ignored unless upstream cuts 3.7.3.
+- [ ] **CHANGELOG [Unreleased] is missing the hotfix Build entries.** (p2) [docs] The hotfix branch's CHANGELOG lists the GCC 15 fix and the tarball version-detection fix under `### Build`; master's [Unreleased] has neither.
+    Also missing: f99e0b1c (cstdint in `include/common.hpp`) and 455d6361 (Freetype for Arch, #3221). Add them under `### Build`.
+
+## 2. Build and CI
+
+- [ ] **CMake 4 refuses `cmake_minimum_required(VERSION 3.5.0)`.** (p1) [bug] CMake 4 dropped compatibility with < 3.5 and warns on < 3.10 (upstream #3251).
+    Files: `CMakeLists.txt:4`, `tests/CMakeLists.txt.in:1`, submodules `lib/xpp`, `lib/i3ipcpp`. Raise to `3.5...3.28` range syntax, and patch or set `CMAKE_POLICY_VERSION_MINIMUM` for the submodules.
+- [ ] **Use `target_link_options`.** (p3) [refactor] `cmake/cxx.cmake:107` works around CMake < 3.13; drop the workaround once the minimum is raised.
+- [ ] **CI runs on ubuntu-22.04 only.** (p2) [chore] `.github/workflows/ci.yml`. Add a newer runner (24.04) or a GCC 15 / clang container job so the cstdint-class breakages are caught before distros hit them.
+- [ ] **Release workflow takes inputs unsafely.** (p2) [chore] Upstream PR #3252 moves workflow_dispatch inputs into `env` to avoid script injection in `.github/workflows/release.yml`. Pull it in.
+
+## 3. Module bugs
+
+- [ ] **`internal/fs` breaks on mount points containing spaces.** (p2) [bug] `src/modules/fs.cpp:86` splits `/proc/self/mountinfo` on `' '`; the kernel escapes spaces as `\040`, which is never decoded, so the mount never matches the configured path (upstream #3214).
+    Fix: unescape octal sequences (`\040`, `\011`, `\012`, `\134`) in the mountpoint column. Add a unit test for the parser.
+- [ ] **`internal/battery` misreads negative `current_now`.** (p2) [bug] `src/modules/battery.cpp:92` reads `current_now` with `strtoul`; some kernels report discharge as a negative value, which wraps to ~ULONG_MAX and produces garbage consumption/time-remaining (upstream #3219).
+    Line 68 already handles this with `std::abs(strtol(...))`; do the same at 92 and 98. Upstream PR #3222 covers this and more.
+- [ ] **Battery never reports "full" on trickle charge.** (p3) [bug] Upstream PR #3157. Review alongside #3222.
+- [ ] **network module ignores `format-prefix`.** (p3) [bug] Upstream #3246. Unconfirmed; reproduce first.
+- [ ] **xworkspaces ignores `label-visible`.** (p2) [bug] Upstream #3245; may hide a visible workspace on another monitor. Related urgency bugs: #3197, #3122, #3022.
+- [ ] **i3 `format-padding` only applied on the left.** (p3) [bug] Upstream #2814 (confirmed, good first issue); see also #3024.
+- [ ] **Pixmap leak with alignment tags in tailed scripts.** (p2) [bug] Upstream #3242: `%{l}/%{c}/%{r}` in `custom/script` with `tail = true` grows X pixmap memory. Investigate `src/components/renderer.cpp` block pixmap lifecycle.
+- [ ] **cpu counts iowait as busy.** (p3) [bug] Upstream PR #3202, small and self-contained.
+- [ ] **xwindow clobbers other modules' X event masks.** (p2) [bug] Upstream PR #3248; plausibly the cause of #3243 (spectrwm clicks) and #3122 (urgency).
+
+## 4. Tray
+
+- [ ] **Pull the open tray fixes.** (p1) [bug] Upstream PRs #3258 (icons visible while docking), #3255 (crash on wallpaper change after all icons gone), #3253 (remap clients that unmap themselves).
+    Together they target the long-running tray issues #2933, #3044, #3082, #3232. Review and test on this machine before merging.
+
+## 5. Upstream features worth carrying
+
+- [ ] **Evaluate feature PRs for the fork.** (p3) [feature] Candidates: #3254 (mpd multiple artists), #3241 (fs ramps), #3230 (i3 strip-wsnames), #3108 (pulseaudio muted ramp/bar), #2486 (pulseaudio source device), #2735 (battery auto-detect), #2868 (hover actions).
+    Pick only what the local config uses; each one is a merge-conflict liability against upstream.
+
+## 6. Code cleanup
+
+- [ ] **Deprecated config keys still carried.** (p3) [refactor] `src/components/builder.cpp:184` (bar `spacing`), `src/components/controller.cpp:330` (old action names), `include/components/types.hpp:217`, `src/modules/bspwm.cpp:74`. Remove only if upstream does, to avoid divergence.
+- [ ] **Config parser does not validate references.** (p3) [bug] `src/components/config_parser.cpp:285`: `${...}` references are not checked at parse time, so typos surface late. Upstream #2713 is the same class of problem for format tags.
+- [ ] **Bridge interfaces report no link speed.** (p3) [feature] `src/adapters/net.cpp:381`.
+
+## 7. Tests
+
+- [ ] **No tests for module parsing logic.** (p2) [test] `tests/unit_tests` covers components, drawtypes, ipc, tags and utils, but no module code (fs mountinfo parsing, battery rate math). Extract the parsing into testable functions as part of the fs and battery fixes above.
+- [ ] **Config tests.** (p3) [test] Upstream PR #2976 adds config tests; consider pulling it.
