@@ -31,6 +31,11 @@ by [@stringlapse](https://github.com/stringlapse).
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
 
+## [3.7.2-nh.19] - 2026-11-28
+### Fixed
+- A config value that references itself, directly (`background = ${bar/top.background}`) or through other keys, no longer crashes polybar with a stack overflow: it is a config error that names the cycle, e.g. `Circular reference: ${colors.a} -> ${colors.b} -> ${colors.a}` (upstream [`#783`](https://github.com/polybar/polybar/issues/783)).
+- `${section.key:fallback}` returned the fallback even when the key existed; the fallback is now used only when the key or section is missing, as documented.
+
 ## [3.7.2-nh.18] - 2026-11-28
 ### Fixed
 - `internal/pulseaudio`: restarting the sound server (`systemctl --user restart pipewire-pulse`, `pulseaudio -k`) no longer crashes the bar on the next scroll or click, and the module reconnects on its own: first attempt at once, then backing off from 0.5 s to every 10 s until the server is back. While disconnected it shows `format-muted` with the last known volume and ignores clicks and scrolls (upstream [`#3240`](https://github.com/polybar/polybar/issues/3240), [`#1580`](https://github.com/polybar/polybar/issues/1580), [`#1808`](https://github.com/polybar/polybar/issues/1808)). Operations that did not complete no longer hang the module, a failed volume or mute change no longer leaves the mainloop locked, and reading the volume no longer races with a scroll.

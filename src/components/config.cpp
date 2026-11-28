@@ -1,8 +1,10 @@
 #include "components/config.hpp"
 
+#include <algorithm>
 #include <climits>
 #include <cmath>
 #include <fstream>
+#include <vector>
 
 #include "cairo/utils.hpp"
 #include "components/types.hpp"
@@ -15,6 +17,37 @@
 POLYBAR_NS
 
 namespace chrono = std::chrono;
+
+namespace {
+  /*
+   * The local references (${section.key}) being resolved on this thread,
+   * outermost first. A key that shows up again is a cycle, which used to recurse
+   * until the stack overflowed (#783). Per thread because modules read the
+   * config from their own threads.
+   */
+  thread_local std::vector<string> reference_chain;
+
+  class reference_guard {
+   public:
+    explicit reference_guard(string name) {
+      auto it = std::find(reference_chain.begin(), reference_chain.end(), name);
+      if (it != reference_chain.end()) {
+        string cycle;
+        for (; it != reference_chain.end(); ++it) {
+          cycle += "${" + *it + "} -> ";
+        }
+        cycle += "${" + name + "}";
+        throw value_error("Circular reference: " + cycle);
+      }
+      reference_chain.push_back(std::move(name));
+    }
+    ~reference_guard() {
+      reference_chain.pop_back();
+    }
+    reference_guard(const reference_guard&) = delete;
+    reference_guard& operator=(const reference_guard&) = delete;
+  };
+} // namespace
 
 /**
  * Get path of loaded file
@@ -202,15 +235,21 @@ string config::dereference_local(string section, const string& key, const string
   section = string_util::replace(section, "root", this->section(), 0, 4);
   section = string_util::replace(section, "self", current_section, 0, 4);
 
+  // ${section.key:fallback}: look up the key without the fallback, which used to
+  // be part of the name looked up, so the fallback won even when the key existed
+  const size_t pos = key.find(':');
+  const string name = key.substr(0, pos);
+
+  reference_guard guard(section + "." + name);
+
   try {
-    string string_value{get<string>(section, key)};
-    return dereference(string(section), move(key), move(string_value));
+    string string_value{get<string>(section, name)};
+    return dereference(section, name, string_value);
   } catch (const key_error& err) {
-    size_t pos;
-    if ((pos = key.find(':')) != string::npos) {
+    if (pos != string::npos) {
       string fallback = key.substr(pos + 1);
-      m_log.info("The reference ${%s.%s} does not exist, using defined fallback value \"%s\"", section,
-          key.substr(0, pos), fallback);
+      m_log.info("The reference ${%s.%s} does not exist, using defined fallback value \"%s\"", section, name,
+          fallback);
       return fallback;
     }
     throw value_error("The reference ${" + section + "." + key + "} does not exist (no fallback set)");
