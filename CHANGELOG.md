@@ -31,6 +31,13 @@ by [@stringlapse](https://github.com/stringlapse).
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
 
+## [3.7.2-nh.15] - 2026-11-28
+### Fixed
+- Benchmarks: results waiting to be committed in `bench/results/` no longer mark a run as `-dev` (modified code).
+
+### Added
+- minerva benchmark records for 3.7.2-nh.13 (with the builder slowdown) and 3.7.2-nh.14 (fixed).
+
 ## [3.7.2-nh.14] - 2026-11-28
 ### Fixed
 - Building module output was 8-16% slower since 3.7.2-nh.9: every closing color tag concatenated a new string. The closing tags are now built once per format (A/B on minerva against 3.7.2-nh.2: -3% to +1%).

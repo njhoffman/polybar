@@ -70,6 +70,8 @@ class DescribeRev(unittest.TestCase):
         calls.clear()
         run.describe_rev(lambda *a: calls.append(a) or "v1")
         self.assertIn("--ignore-submodules=dirty", calls[1])
+        # results waiting to be committed are not a code change
+        self.assertIn(":(exclude)bench/results", calls[1])
 
 
 class WriteRecord(unittest.TestCase):

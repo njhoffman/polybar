@@ -26,8 +26,9 @@ cd "$root"
 
 rev=$(git describe --tags)
 # -dev marks uncommitted changes; edits inside a submodule's own tree (a local
-# build tweak) do not count, a submodule moved to another commit does
-git diff-index --quiet --ignore-submodules=dirty HEAD -- || rev+=-dev
+# build tweak) do not count, a submodule moved to another commit does, and
+# results waiting to be committed in bench/results/ are not code
+git diff-index --quiet --ignore-submodules=dirty HEAD -- . ':(exclude)bench/results' || rev+=-dev
 commit=$(git rev-parse HEAD)
 remote_dir='.cache/polybar-bench'
 list=$(mktemp)

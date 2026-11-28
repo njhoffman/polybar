@@ -210,10 +210,11 @@ def git(*args):
 
 
 def describe_rev(git=git):
-    """git describe, plus -dev for uncommitted changes outside submodule trees
-    (bench/remote.sh labels remote runs the same way)."""
+    """git describe, plus -dev for uncommitted changes outside submodule trees and
+    bench/results/ (bench/remote.sh labels remote runs the same way)."""
     rev = git("describe", "--tags")
-    if rev and git("diff-index", "--ignore-submodules=dirty", "--name-only", "HEAD", "--"):
+    if rev and git("diff-index", "--ignore-submodules=dirty", "--name-only", "HEAD", "--", ".",
+                   ":(exclude)bench/results"):
         rev += "-dev"
     return rev
 
