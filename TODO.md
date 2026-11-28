@@ -12,16 +12,17 @@ Reviewed: 2026-11-27
     `CMakeLists.txt:29` builds the version from `git describe --tags`, so `polybar --version` reports the fork tag. When upstream releases a new version and we merge it, `n` restarts at 1 on the new base.
 - [ ] **Hotfix 3.7.3 is already folded into master.** (p2) [chore] Both commits on `hotfix/3.7.3` (790f1299 cstdint includes #3159, 2c9bde95 git top-level check #3156) are on master as e7cf47de and a66c5fd9.
     Upstream has never tagged 3.7.3; the branch has been idle since 2024-09-14. Nothing needs merging; the branch can be ignored unless upstream cuts 3.7.3.
-- [ ] **CHANGELOG [Unreleased] is missing the hotfix Build entries.** (p2) [docs] The hotfix branch's CHANGELOG lists the GCC 15 fix and the tarball version-detection fix under `### Build`; master's [Unreleased] has neither.
-    Also missing: f99e0b1c (cstdint in `include/common.hpp`) and 455d6361 (Freetype for Arch, #3221). Add them under `### Build`.
+- [x] **CHANGELOG [Unreleased] is missing the hotfix Build entries.** (p2) [docs] The hotfix branch's CHANGELOG lists the GCC 15 fix and the tarball version-detection fix under `### Build`; master's [Unreleased] has neither.
+    Also missing: f99e0b1c (cstdint in `include/common.hpp`) and 455d6361 (Freetype for Arch, #3221). All added under `### Build` in 3.7.2-nh.6.
 
 ## 2. Build and CI
 
 - [x] **CMake 4 deprecation warnings from `cmake_minimum_required(VERSION 3.5.0)`.** (p2) [bug] CMake 4 refuses only < 3.5; 3.5 warns that < 3.10 support will go (upstream #3251, no upstream fix yet). Done in 3.7.2-nh.3.
     Our files use `3.5.0...3.28`; the submodules get `CMAKE_POLICY_VERSION_MINIMUM 3.10` from `lib/CMakeLists.txt` instead of a patch; the CMP0175 warnings are fixed with an explicit `POST_BUILD`. Configure is warning-free on CMake 4.2.3 and 3.22.6, and compile commands are unchanged.
 - [ ] **Use `target_link_options`.** (p3) [refactor] `cmake/cxx.cmake:107` works around CMake < 3.13; drop the workaround once the minimum is raised to 3.13 (the 3.28 in the range is a policy maximum, not the minimum).
+- [ ] **Release workflow on the fork.** (p3) [chore] No workflow has ever run on njhoffman/polybar, although v3.7.2-nh.1 has a published release; probably because GitHub disables workflows on forks until enabled (unconfirmed). If enabled, `release.yml` would attach a tarball to every `v*-nh.*` release, and that tarball has no `.git`, so it would build as plain `3.7.2` from `version.txt`. Decide: leave disabled, or make the archive write the tag into `version.txt`.
 - [ ] **CI runs on ubuntu-22.04 only.** (p2) [chore] `.github/workflows/ci.yml`. Add a newer runner (24.04) or a GCC 15 / clang container job so the cstdint-class breakages are caught before distros hit them.
-- [ ] **Release workflow takes inputs unsafely.** (p2) [chore] Upstream PR #3252 moves workflow_dispatch inputs into `env` to avoid script injection in `.github/workflows/release.yml`. Pull it in.
+- [x] **Release workflow takes inputs unsafely.** (p2) [chore] Upstream PR #3252 moves workflow_dispatch inputs into `env` to avoid script injection in `.github/workflows/release.yml`. Pulled in (cherry-picked, author kept) in 3.7.2-nh.6.
 
 ## 3. Module bugs
 

@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Build
+- Fixed compiler error in GCC 15 ([`#3159`](https://github.com/polybar/polybar/pull/3159)), and a missing `<cstdint>` in `include/common.hpp` for GCC 15
+- Fixed version detection if release tarball is built in another repository. ([`#3152`](https://github.com/polybar/polybar/issues/3152), [`#3156`](https://github.com/polybar/polybar/pull/3156))
+- Fixed the build on Arch Linux by linking Freetype ([`#3220`](https://github.com/polybar/polybar/issues/3220), [`#3221`](https://github.com/polybar/polybar/pull/3221))
+
 ### Added
 - An option `unmute-on-scroll` for `internal/pulseaudio` and `internal/alsa` to unmute audio when the user scrolls on the widget.
 - `internal/battery`: Added `ramp-charging` tag.
@@ -19,6 +24,13 @@ by [@stringlapse](https://github.com/stringlapse).
 ### Changed
 - `internal/pulseaudio`: Volume adjustments now preserve balance instead of volume ratios ([`#3123`](https://github.com/polybar/polybar/issues/3123), [`#3169`](https://github.com/polybar/polybar/pull/3169)) by [`@parmort`](https://github.com/parmort)
 - When the `-r` flag is provided, and RandR reports zero connected active screens, polybar will not restart. This fixes polybar dying on some laptops when the lid is closed. ([`#3078`](https://github.com/polybar/polybar/pull/3078))).
+
+## [3.7.2-nh.6] - 2026-11-27
+### Security
+- Release workflow: the manual tag input and step outputs reach the shell and `github-script` through `env` instead of being pasted into the script, closing a script-injection path; the job declares `contents: write` (upstream PR [`#3252`](https://github.com/polybar/polybar/pull/3252)).
+
+### Changed
+- Upstream's [Unreleased] section now lists the GCC 15, tarball version-detection and Arch Freetype build fixes that were already in the code.
 
 ## [3.7.2-nh.5] - 2026-11-27
 ### Fixed
