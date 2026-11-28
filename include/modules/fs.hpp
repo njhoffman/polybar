@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "components/config.hpp"
 #include "modules/meta/timer_module.hpp"
 #include "modules/meta/types.hpp"
@@ -30,6 +32,25 @@ namespace modules {
   };
 
   using fs_mount_t = unique_ptr<fs_mount>;
+
+  /**
+   * The fields of one /proc/self/mountinfo line the module uses
+   */
+  struct mountinfo_entry {
+    string mountpoint;
+    string type;
+    string fsname;
+  };
+
+  /**
+   * Parse one /proc/self/mountinfo line (see proc(5)).
+   *
+   * The number of optional fields varies, so the filesystem type and source are
+   * read after the "-" separator. Octal escapes the kernel writes for space,
+   * tab, newline and backslash (\040, \011, \012, \134) are decoded.
+   * Returns nullopt for a malformed line.
+   */
+  std::optional<mountinfo_entry> parse_mountinfo_line(const string& line);
 
   /**
    * Module used to display filesystem stats.

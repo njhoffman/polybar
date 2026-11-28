@@ -14,13 +14,46 @@
 
 POLYBAR_NS
 
-// Columns in /proc/self/mountinfo
-#define MOUNTINFO_DIR 4
-#define MOUNTINFO_TYPE 7
-#define MOUNTINFO_FSNAME 8
-
 namespace modules {
   template class module<fs_module>;
+
+  namespace {
+    /**
+     * Decode the \ooo escapes in a mountinfo field; anything else is kept as is
+     */
+    string unescape_mountinfo(const string& field) {
+      auto octal = [](char c, char max) { return c >= '0' && c <= max; };
+      string out;
+      out.reserve(field.size());
+      for (size_t i = 0; i < field.size(); ++i) {
+        if (field[i] == '\\' && i + 3 < field.size() && octal(field[i + 1], '3') && octal(field[i + 2], '7') &&
+            octal(field[i + 3], '7')) {
+          out += static_cast<char>(((field[i + 1] - '0') << 6) | ((field[i + 2] - '0') << 3) | (field[i + 3] - '0'));
+          i += 3;
+        } else {
+          out += field[i];
+        }
+      }
+      return out;
+    }
+  } // namespace
+
+  std::optional<mountinfo_entry> parse_mountinfo_line(const string& line) {
+    // id parent major:minor root mountpoint options [optional fields...] - fstype source super-options
+    static constexpr size_t mountpoint_col = 4;
+    static constexpr size_t first_optional_col = 6;
+
+    auto cols = string_util::split(line, ' ');
+    if (cols.size() < first_optional_col) {
+      return std::nullopt;
+    }
+    auto separator = std::find(cols.begin() + first_optional_col, cols.end(), "-");
+    if (cols.end() - separator < 3) {
+      return std::nullopt;
+    }
+    return mountinfo_entry{unescape_mountinfo(cols[mountpoint_col]), unescape_mountinfo(*(separator + 1)),
+        unescape_mountinfo(*(separator + 2))};
+  }
 
   /**
    * Bootstrap the module by reading config values and
@@ -77,22 +110,22 @@ namespace modules {
   bool fs_module::update() {
     m_mounts.clear();
 
-    vector<vector<string>> mountinfo;
+    vector<mountinfo_entry> mountinfo;
     std::ifstream filestream("/proc/self/mountinfo");
     string line;
 
     // Get details for mounted filesystems
     while (std::getline(filestream, line)) {
-      auto cols = string_util::split(line, ' ');
-      if (std::find(m_mountpoints.begin(), m_mountpoints.end(), cols[MOUNTINFO_DIR]) != m_mountpoints.end()) {
-        mountinfo.emplace_back(move(cols));
+      auto entry = parse_mountinfo_line(line);
+      if (entry && std::find(m_mountpoints.begin(), m_mountpoints.end(), entry->mountpoint) != m_mountpoints.end()) {
+        mountinfo.emplace_back(move(*entry));
       }
     }
 
     // Get data for defined mountpoints
     for (auto&& mountpoint : m_mountpoints) {
       auto details = std::find_if(mountinfo.begin(), mountinfo.end(),
-          [&](const vector<string>& m) { return m.size() > 4 && m[MOUNTINFO_DIR] == mountpoint; });
+          [&](const mountinfo_entry& m) { return m.mountpoint == mountpoint; });
 
       m_mounts.emplace_back(std::make_unique<fs_mount>(mountpoint, details != mountinfo.end()));
       struct statvfs buffer {};
@@ -103,9 +136,9 @@ namespace modules {
         m_log.err("%s: Failed to query filesystem (statvfs() error: %s)", name(), strerror(errno));
       } else {
         auto& mount = m_mounts.back();
-        mount->mountpoint = details->at(MOUNTINFO_DIR);
-        mount->type = details->at(MOUNTINFO_TYPE);
-        mount->fsname = details->at(MOUNTINFO_FSNAME);
+        mount->mountpoint = details->mountpoint;
+        mount->type = details->type;
+        mount->fsname = details->fsname;
 
         // see: https://en.cppreference.com/w/cpp/filesystem/space
         mount->bytes_total = static_cast<uint64_t>(buffer.f_frsize) * static_cast<uint64_t>(buffer.f_blocks);

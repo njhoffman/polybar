@@ -25,8 +25,8 @@ Reviewed: 2026-11-27
 
 ## 3. Module bugs
 
-- [ ] **`internal/fs` breaks on mount points containing spaces.** (p2) [bug] `src/modules/fs.cpp:86` splits `/proc/self/mountinfo` on `' '`; the kernel escapes spaces as `\040`, which is never decoded, so the mount never matches the configured path (upstream #3214).
-    Fix: unescape octal sequences (`\040`, `\011`, `\012`, `\134`) in the mountpoint column. Add a unit test for the parser.
+- [x] **`internal/fs` breaks on mount points containing spaces.** (p2) [bug] The kernel escapes spaces as `\040` in `/proc/self/mountinfo`, which was never decoded, so the mount never matched the configured path (upstream #3214). Done in 3.7.2-nh.4.
+    `modules::parse_mountinfo_line` decodes the escapes and also reads type and source after the `-` separator: the old fixed columns 7/8 were wrong for mounts with zero or two optional fields. Tests: `tests/unit_tests/modules/fs.cpp`. Not checked end to end: a mount needs sudo, and unprivileged user namespaces are blocked here.
 - [ ] **`internal/battery` misreads negative `current_now`.** (p2) [bug] `src/modules/battery.cpp:92` reads `current_now` with `strtoul`; some kernels report discharge as a negative value, which wraps to ~ULONG_MAX and produces garbage consumption/time-remaining (upstream #3219).
     Line 68 already handles this with `std::abs(strtol(...))`; do the same at 92 and 98. Upstream PR #3222 covers this and more.
 - [ ] **Battery never reports "full" on trickle charge.** (p3) [bug] Upstream PR #3157. Review alongside #3222.
@@ -55,7 +55,7 @@ Reviewed: 2026-11-27
 
 ## 7. Tests
 
-- [ ] **No tests for module parsing logic.** (p2) [test] `tests/unit_tests` covers components, drawtypes, ipc, tags and utils, but no module code (fs mountinfo parsing, battery rate math). Extract the parsing into testable functions as part of the fs and battery fixes above.
+- [ ] **No tests for module parsing logic.** (p2) [test] `tests/unit_tests/modules/` exists since 3.7.2-nh.4 with the fs mountinfo parser; battery rate math is still untested. Extract the parsing into testable functions as part of the fs and battery fixes above.
 - [ ] **Config tests.** (p3) [test] Upstream PR #2976 adds config tests; consider pulling it.
 
 ## 8. Benchmarking

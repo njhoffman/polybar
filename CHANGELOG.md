@@ -20,6 +20,11 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/pulseaudio`: Volume adjustments now preserve balance instead of volume ratios ([`#3123`](https://github.com/polybar/polybar/issues/3123), [`#3169`](https://github.com/polybar/polybar/pull/3169)) by [`@parmort`](https://github.com/parmort)
 - When the `-r` flag is provided, and RandR reports zero connected active screens, polybar will not restart. This fixes polybar dying on some laptops when the lid is closed. ([`#3078`](https://github.com/polybar/polybar/pull/3078))).
 
+## [3.7.2-nh.4] - 2026-11-27
+### Fixed
+- `internal/fs`: Mount points whose path contains a space, tab, newline or backslash were reported as not mounted ([`#3214`](https://github.com/polybar/polybar/issues/3214)).
+- `internal/fs`: `%type%` and `%fsname%` showed the wrong columns for mounts with no optional fields in `/proc/self/mountinfo` (private mounts) or with more than one (e.g. bind mounts with `shared:` and `master:`).
+
 ## [3.7.2-nh.3] - 2026-11-27
 ### Build
 - Configuring with CMake 3.31 or 4.x no longer prints deprecation and CMP0175 warnings: `cmake_minimum_required` uses `3.5.0...3.28`, and the xpp and i3ipcpp submodules are configured with `CMAKE_POLICY_VERSION_MINIMUM` 3.10 (pass your own value to override) ([`#3251`](https://github.com/polybar/polybar/issues/3251)).
