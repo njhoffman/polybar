@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.26] - 2026-11-28
+### Changed
+- TODO.md: the CI items are done (first green fork runs: all 10 jobs); Actions on the fork run when dispatched, but pushes and releases do not trigger them yet.
+
 ## [3.7.2-nh.25] - 2026-11-28
 ### Build
 - clang 15 and later build under `-Werror` again (the ubuntu-24.04 clang 18 CI job failed): `-Wunqualified-std-cast-call` is off (the codebase calls `move()`/`forward()` unqualified throughout), and deprecations stay warnings rather than errors (clang reports `std::iterator` as the base of xpp's `reply_iterator` even from a system header). Older clang does not get the flags it does not know.
