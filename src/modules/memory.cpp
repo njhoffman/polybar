@@ -1,6 +1,8 @@
+#include <algorithm>
 #include <fstream>
 #include <iomanip>
 #include <istream>
+#include <map>
 
 #include "drawtypes/label.hpp"
 #include "drawtypes/progressbar.hpp"
@@ -57,49 +59,76 @@ namespace modules {
     }
   }
 
-  bool memory_module::update() {
-    unsigned long long kb_total{0ULL};
-    unsigned long long kb_avail{0ULL};
-    unsigned long long kb_swap_total{0ULL};
-    unsigned long long kb_swap_free{0ULL};
-
-    try {
-      std::ifstream meminfo(PATH_MEMORY_INFO);
-      std::map<std::string, unsigned long long int> parsed;
-
-      std::string line;
-      while (std::getline(meminfo, line)) {
+  namespace memory_util {
+    std::map<string, unsigned long long> parse_meminfo(std::istream& in) {
+      std::map<string, unsigned long long> parsed;
+      string line;
+      while (std::getline(in, line)) {
         size_t sep_off = line.find(':');
-        size_t value_off = line.find_first_of("123456789", sep_off);
-
-        if (sep_off == std::string::npos || value_off == std::string::npos) continue;
-
-        std::string id = line.substr(0, sep_off);
-        unsigned long long int value = std::strtoull(&line[value_off], nullptr, 10);
-        parsed[id] = value;
+        if (sep_off == string::npos) {
+          continue;
+        }
+        // 0-9: the old scan started at the first non-zero digit, so a field of 0
+        // was skipped (and a MemAvailable of 0 read as missing)
+        size_t value_off = line.find_first_of("0123456789", sep_off);
+        if (value_off == string::npos) {
+          continue;
+        }
+        parsed[line.substr(0, sep_off)] = std::strtoull(&line[value_off], nullptr, 10);
       }
+      return parsed;
+    }
 
-      kb_total = parsed["MemTotal"];
-      kb_swap_total = parsed["SwapTotal"];
-      kb_swap_free = parsed["SwapFree"];
+    meminfo summarize(const std::map<string, unsigned long long>& parsed) {
+      const auto get = [&](const char* key) {
+        auto it = parsed.find(key);
+        return it == parsed.end() ? 0ULL : it->second;
+      };
+      meminfo m;
+      m.total = get("MemTotal");
+      m.swap_total = get("SwapTotal");
+      m.swap_free = std::min(get("SwapFree"), m.swap_total);
 
       // newer kernels (3.4+) have an accurate available memory field,
       // see https://git.kernel.org/cgit/linux/kernel/git/torvalds/linux.git/commit/?id=34e431b0ae398fc54ea69ff85ec700722c9da773
       // for details
       if (parsed.count("MemAvailable")) {
-        kb_avail = parsed["MemAvailable"];
+        m.available = get("MemAvailable");
       } else {
         // old kernel; give a best-effort approximation of available memory
-        kb_avail = parsed["MemFree"] + parsed["Buffers"] + parsed["Cached"] + parsed["SReclaimable"] - parsed["Shmem"];
+        unsigned long long sum = get("MemFree") + get("Buffers") + get("Cached") + get("SReclaimable");
+        unsigned long long shmem = get("Shmem");
+        m.available = sum > shmem ? sum - shmem : 0;
       }
+      m.available = std::min(m.available, m.total);
+      return m;
+    }
+
+    int percentage(unsigned long long part, unsigned long long total) {
+      if (total == 0) {
+        return 0;
+      }
+      return math_util::percentage<double, int>(static_cast<double>(part), 0.0, static_cast<double>(total));
+    }
+  } // namespace memory_util
+
+  bool memory_module::update() {
+    meminfo m;
+    try {
+      std::ifstream in(PATH_MEMORY_INFO);
+      m = memory_util::summarize(memory_util::parse_meminfo(in));
     } catch (const std::exception& err) {
       m_log.err("Failed to read memory values (what: %s)", err.what());
     }
+    const unsigned long long kb_total = m.total;
+    const unsigned long long kb_avail = m.available;
+    const unsigned long long kb_swap_total = m.swap_total;
+    const unsigned long long kb_swap_free = m.swap_free;
 
-    m_perc_memfree = math_util::percentage(kb_avail, kb_total);
-    m_perc_memused = 100 - m_perc_memfree;
-    m_perc_swap_free = math_util::percentage(kb_swap_free, kb_swap_total);
-    m_perc_swap_used = 100 - m_perc_swap_free;
+    m_perc_memfree = memory_util::percentage(kb_avail, kb_total);
+    m_perc_memused = kb_total == 0 ? 0 : 100 - m_perc_memfree;
+    m_perc_swap_free = memory_util::percentage(kb_swap_free, kb_swap_total);
+    m_perc_swap_used = kb_swap_total == 0 ? 0 : 100 - m_perc_swap_free;
 
     // replace tokens
     const auto replace_tokens = [&](label_t& label) {

@@ -37,6 +37,11 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.23] - 2026-11-28
+### Fixed
+- `internal/memory`: a `/proc/meminfo` field of 0 was skipped (so `MemAvailable: 0` fell back to the old-kernel estimate), that estimate could wrap around below 0, and an unreadable meminfo divided 0 by 0. Parsing and the summary are now `memory_util` functions with unit tests.
+- `internal/network`: a speed computed over no elapsed time (infinite) made the unit loop pop from an empty list (undefined behavior); such a rate now shows as 0, and rates above 999 G stay in G. `net::format_speedrate` has unit tests.
+
 ## [3.7.2-nh.22] - 2026-11-28
 ### Fixed
 - Pulled in the open upstream tray fixes #3258, #3255 and #3253 (cherry-picked, authors kept; see [Unreleased]).

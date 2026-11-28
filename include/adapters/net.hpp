@@ -35,6 +35,13 @@ POLYBAR_NS
 class file_descriptor;
 
 namespace net {
+  /**
+   * A transfer rate: bytes over seconds in K, M or G (1000-based, 0, 1 and 2
+   * decimals), padded to minwidth, followed by unit ("B/s"). A rate that cannot
+   * be computed (no time passed) is 0; above 999 G it stays in G.
+   */
+  string format_speedrate(double bytes, double seconds, int minwidth, const string& unit);
+
   DEFINE_ERROR(network_error);
 
   bool is_interface_valid(const string& ifname);

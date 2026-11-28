@@ -1,5 +1,7 @@
 #include "adapters/net.hpp"
 
+#include <cmath>
+
 #include <arpa/inet.h>
 #include <dirent.h>
 #include <linux/ethtool.h>
@@ -329,6 +331,30 @@ namespace net {
     }
   }
 
+  string format_speedrate(double bytes, double seconds, int minwidth, const string& unit) {
+    // no time passed (or a clock oddity) gave inf or nan, and the unit loop
+    // below then popped from an empty list
+    double rate = seconds > 0 ? bytes / seconds : 0;
+    if (!std::isfinite(rate)) {
+      rate = 0;
+    }
+
+    vector<pair<string, int>> units{make_pair("G", 2), make_pair("M", 1)};
+    string suffix{"K"};
+    int precision = 0;
+
+    rate /= 1000;
+    while (rate > 999 && !units.empty()) {
+      rate /= 1000;
+      suffix = units.back().first;
+      precision = units.back().second;
+      units.pop_back();
+    }
+
+    return sstream() << std::setw(minwidth) << std::setfill(' ') << std::setprecision(precision) << std::fixed << rate
+                     << " " << suffix << unit;
+  }
+
   /**
    * Test if the network interface is in a valid state
    */
@@ -342,23 +368,8 @@ namespace net {
    * Format up- and download speed
    */
   string network::format_speedrate(float bytes_diff, int minwidth, const string& unit) const {
-    // Get time difference in seconds as a float
-    const std::chrono::duration<float> duration = m_status.current.time - m_status.previous.time;
-    float time_diff = duration.count();
-    float speedrate = bytes_diff / time_diff;
-
-    vector<pair<string, int>> units{make_pair("G", 2), make_pair("M", 1)};
-    string suffix{"K"};
-    int precision = 0;
-
-    while ((speedrate /= 1000) > 999) {
-      suffix = units.back().first;
-      precision = units.back().second;
-      units.pop_back();
-    }
-
-    return sstream() << std::setw(minwidth) << std::setfill(' ') << std::setprecision(precision) << std::fixed
-                     << speedrate << " " << suffix << unit;
+    const std::chrono::duration<double> duration = m_status.current.time - m_status.previous.time;
+    return net::format_speedrate(bytes_diff, duration.count(), minwidth, unit);
   }
 
   // }}}
