@@ -51,6 +51,16 @@ endif()
 # Check compiler
 if(${CMAKE_CXX_COMPILER_ID} STREQUAL "Clang")
   list(APPEND cxx_base -Wno-error=parentheses-equality -Wno-zero-length-array)
+  # clang 15+ flags the codebase's unqualified move()/forward() (via `using
+  # std::move`); there is no user-defined move() for ADL to pick up. Older clang
+  # does not know the flag, and an unknown -W flag fails under -Werror.
+  #
+  # It also reports std::iterator (deprecated in C++17) as a base of xpp's
+  # reply_iterator although that header is included as a system header; keep
+  # deprecations visible as warnings, but not errors under -Werror.
+  if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "15.0.0")
+    list(APPEND cxx_base -Wno-unqualified-std-cast-call -Wno-error=deprecated-declarations)
+  endif()
   if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS "3.4.0")
     message_colored(FATAL_ERROR "Compiler not supported (Requires clang-3.4+ or gcc-5.1+)" 31)
   else()
