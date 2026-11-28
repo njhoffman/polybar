@@ -31,6 +31,10 @@ by [@stringlapse](https://github.com/stringlapse).
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
 
+## [3.7.2-nh.21] - 2026-11-28
+### Fixed
+- `tests/x11/xwindow_event_mask.sh` maps its second window with `xprops.py window` instead of xterm, which it could not find on Xvfb on minerva.
+
 ## [3.7.2-nh.20] - 2026-11-28
 ### Fixed
 - Modules no longer change their labels while the bar is drawing them. Timer modules (cpu, memory, date, network, ...), event modules (i3, pulseaudio, ...) and inotify modules (backlight, battery) now update under the same lock the bar renders with, but still wait for events (an i3 socket, inotify) without it, so a quiet i3 never holds up the bar (upstream [`#1732`](https://github.com/polybar/polybar/issues/1732)). Found and checked with ThreadSanitizer.
