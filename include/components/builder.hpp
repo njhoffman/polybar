@@ -67,14 +67,17 @@ class builder {
   std::unordered_set<tags::attribute> m_attrs{};
 
   /*
-   * Colors a closing tag returns to instead of the bar's (hex, empty for none).
-   * Set while a module's tags are built, so that a label ending its own color
-   * returns to the format's; kept across reset().
+   * What closing a color or line emits: a reset to the bar's, or, after
+   * set_base_colors(), a switch to the format's color, so that a label ending
+   * its own color returns to the format's. Built once (tags are closed on every
+   * update); kept across reset().
    */
-  string m_base_bg{};
-  string m_base_fg{};
-  string m_base_ul{};
-  string m_base_ol{};
+  string m_close_bg{"%{B-}"};
+  string m_close_fg{"%{F-}"};
+  string m_close_ul_color{"%{u-}"};
+  string m_close_ol_color{"%{o-}"};
+  string m_close_underline{"%{-u}"};
+  string m_close_overline{"%{-o}"};
 };
 
 POLYBAR_NS_END

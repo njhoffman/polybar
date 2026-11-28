@@ -14,10 +14,14 @@ namespace {
     return opts;
   }
 
-  void BM_builder_module(benchmark::State& state) {
+  void build_module(benchmark::State& state, bool format_colors) {
     const bar_settings opts = settings();
     const rgba fg("#ff8800"), bg("#202020"), ul("#00ff00");
     builder b{opts};
+    if (format_colors) {
+      // as module::get_output does for a format with its own colors
+      b.set_base_colors(rgba("#101010"), rgba("#eeeeee"), rgba("#0000ff"), rgba{});
+    }
     for (auto _ : state) {
       for (int i = 0; i < state.range(0); i++) {
         b.foreground(fg);
@@ -34,6 +38,15 @@ namespace {
       benchmark::DoNotOptimize(b.flush());
     }
   }
+
+  void BM_builder_module(benchmark::State& state) {
+    build_module(state, false);
+  }
+
+  void BM_builder_module_format_colors(benchmark::State& state) {
+    build_module(state, true);
+  }
 }  // namespace
 
 BENCHMARK(BM_builder_module)->Arg(1)->Arg(10)->Arg(40);
+BENCHMARK(BM_builder_module_format_colors)->Arg(1)->Arg(10)->Arg(40);

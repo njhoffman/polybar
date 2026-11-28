@@ -31,6 +31,13 @@ by [@stringlapse](https://github.com/stringlapse).
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
 
+## [3.7.2-nh.14] - 2026-11-28
+### Fixed
+- Building module output was 8-16% slower since 3.7.2-nh.9: every closing color tag concatenated a new string. The closing tags are now built once per format (A/B on minerva against 3.7.2-nh.2: -3% to +1%).
+
+### Added
+- Benchmark `BM_builder_module_format_colors`: the builder with a format's base colors set, as every module with format colors uses it.
+
 ## [3.7.2-nh.13] - 2026-11-28
 ### Fixed
 - `CLAUDE.md`: build directories moved under `build/` (`build/tests`, `build/release`), the only git-ignored build path; the commands were run as written on minerva.

@@ -44,10 +44,20 @@ void builder::reset() {
  * The base colors stay set across reset() and flush().
  */
 void builder::set_base_colors(rgba bg, rgba fg, const rgba& ul, const rgba& ol) {
-  m_base_bg = bg.has_color() ? color_util::simplify_hex(bg.try_apply_alpha_to(m_bar.background)) : "";
-  m_base_fg = fg.has_color() ? color_util::simplify_hex(fg.try_apply_alpha_to(m_bar.foreground)) : "";
-  m_base_ul = ul.has_color() ? color_util::simplify_hex(ul) : "";
-  m_base_ol = ol.has_color() ? color_util::simplify_hex(ol) : "";
+  const auto close = [](char tag, const string& hex, const string& reset) {
+    return hex.empty() ? reset : "%{" + string(1, tag) + hex + "}";
+  };
+  string bg_hex = bg.has_color() ? color_util::simplify_hex(bg.try_apply_alpha_to(m_bar.background)) : "";
+  string fg_hex = fg.has_color() ? color_util::simplify_hex(fg.try_apply_alpha_to(m_bar.foreground)) : "";
+  string ul_hex = ul.has_color() ? color_util::simplify_hex(ul) : "";
+  string ol_hex = ol.has_color() ? color_util::simplify_hex(ol) : "";
+  m_close_bg = close('B', bg_hex, "%{B-}");
+  m_close_fg = close('F', fg_hex, "%{F-}");
+  m_close_ul_color = close('u', ul_hex, "%{u-}");
+  m_close_ol_color = close('o', ol_hex, "%{o-}");
+  // with a base color the line stays on and returns to that color
+  m_close_underline = close('u', ul_hex, "%{-u}");
+  m_close_overline = close('o', ol_hex, "%{-o}");
 }
 
 /**
@@ -459,19 +469,19 @@ void builder::tag_close(syntaxtag tag) {
       append("%{A}");
       break;
     case syntaxtag::F:
-      append("%{F" + (m_base_fg.empty() ? "-" : m_base_fg) + "}");
+      append(m_close_fg);
       break;
     case syntaxtag::B:
-      append("%{B" + (m_base_bg.empty() ? "-" : m_base_bg) + "}");
+      append(m_close_bg);
       break;
     case syntaxtag::T:
       append("%{T-}");
       break;
     case syntaxtag::u:
-      append("%{u" + (m_base_ul.empty() ? "-" : m_base_ul) + "}");
+      append(m_close_ul_color);
       break;
     case syntaxtag::o:
-      append("%{o" + (m_base_ol.empty() ? "-" : m_base_ol) + "}");
+      append(m_close_ol_color);
       break;
     default:
       throw runtime_error("Cannot close syntaxtag: " + to_string(to_integral(tag)));
@@ -487,13 +497,12 @@ void builder::tag_close(attribute attr) {
     return;
   }
 
-  // With a base color the line stays on and returns to that color
   switch (attr) {
     case attribute::UNDERLINE:
-      append(m_base_ul.empty() ? "%{-u}" : "%{u" + m_base_ul + "}");
+      append(m_close_underline);
       break;
     case attribute::OVERLINE:
-      append(m_base_ol.empty() ? "%{-o}" : "%{o" + m_base_ol + "}");
+      append(m_close_overline);
       break;
     default:
       throw runtime_error("Invalid attribute: " + to_string(to_integral(attr)));
