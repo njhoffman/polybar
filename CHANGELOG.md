@@ -37,6 +37,11 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.24] - 2026-11-28
+### Changed
+- CI: the full g++/clang++ builds run on ubuntu-24.04 as well as 22.04, a new job builds and tests with GCC 15 in a fedora:42 container, and a new job compiles the microbenchmarks. The Codecov upload runs only when a `CODECOV_TOKEN` secret exists (none on the fork, where it failed every run); the coverage file is kept as a run artifact.
+- Release workflow: the archive writes the release tag into `version.txt` before `.git` is removed, so a tarball of a fork release builds as `3.7.2-nh.N`, not plain `3.7.2`.
+
 ## [3.7.2-nh.23] - 2026-11-28
 ### Fixed
 - `internal/memory`: a `/proc/meminfo` field of 0 was skipped (so `MemAvailable: 0` fell back to the old-kernel estimate), that estimate could wrap around below 0, and an unreadable meminfo divided 0 by 0. Parsing and the summary are now `memory_util` functions with unit tests.

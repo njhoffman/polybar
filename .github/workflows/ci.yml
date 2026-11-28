@@ -60,17 +60,23 @@ jobs:
           make polybar-msg
 
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
+        # 24.04 too: newer GCC and clang catch breakages (missing includes,
+        # new warnings under -Werror) before distributions do
+        os: [ubuntu-22.04, ubuntu-24.04]
         cxx: [g++, clang++]
         polybar_build_type: ["full"]
         build_type: ["Release"]
         include:
-          - cxx: g++
+          - os: ubuntu-22.04
+            cxx: g++
             polybar_build_type: "tests"
             build_type: "Coverage"
-          - cxx: g++
+          - os: ubuntu-22.04
+            cxx: g++
             polybar_build_type: "minimal"
             build_type: "Release"
     env:
@@ -81,6 +87,8 @@ jobs:
       BUILD_DIR: "${{ github.workspace}}/build"
       MAKEFLAGS: "-j4"
       COLOR: "ON"
+      # empty on forks; the upload below is skipped then
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     steps:
       - name: Install Dependencies
         run: |
@@ -143,10 +151,10 @@ jobs:
           lcov --add-tracefile cov_base.info --add-tracefile cov_tests.info -o cov_total.info
           lcov --remove cov_total.info "${PWD}/build/*" "${PWD}/tests/*" "${PWD}/lib/*" -o cov.info
       - name: Upload Coverage
-        if: ${{ matrix.polybar_build_type == 'tests' }}
+        if: ${{ matrix.polybar_build_type == 'tests' && env.CODECOV_TOKEN != '' }}
         uses: codecov/codecov-action@v4
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
+          token: ${{ env.CODECOV_TOKEN }}
           flags: unittests
           # We provide our own coverage files
           disable_search: true
@@ -155,12 +163,78 @@ jobs:
           files: ./cov.info
           fail_ci_if_error: true
           verbose: true
+      - name: Keep Coverage
+        if: ${{ matrix.polybar_build_type == 'tests' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: cov.info
+          retention-days: 14
       - name: Upload Logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: cmake
+          name: cmake-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.polybar_build_type }}
           path: |
             build/CMakeFiles/CMakeError.log
             build/CMakeFiles/CMakeOutput.log
           retention-days: 5
+
+  # The newest GCC (15 on Fedora 42): full build under -Werror and the unit tests
+  gcc15:
+    runs-on: ubuntu-24.04
+    container: fedora:42
+    env:
+      CXX: g++
+      BUILD_TYPE: Release
+      POLYBAR_BUILD_TYPE: tests
+      POLYBAR_DIR: ${{ github.workspace }}
+      BUILD_DIR: "${{ github.workspace }}/build"
+      MAKEFLAGS: "-j4"
+      COLOR: "ON"
+    steps:
+      - name: Install Dependencies
+        run: |
+          dnf install -y git gcc-c++ cmake make python3 xcb-proto libxcb-devel xcb-util-devel \
+            xcb-util-wm-devel xcb-util-image-devel xcb-util-cursor-devel xcb-util-xrm-devel \
+            cairo-devel libuv-devel alsa-lib-devel pulseaudio-libs-devel libnl3-devel \
+            libmpdclient-devel jsoncpp-devel libcurl-devel i3-devel
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          ref: ${{ github.event.inputs.ref }}
+      - name: Trust the checkout
+        # the container runs as root over a workspace the runner user owns
+        run: git config --global --add safe.directory '*'
+      - name: Summary
+        run: ./common/ci/summary.sh
+      - name: Configure
+        run: ./common/ci/configure.sh
+      - name: Build
+        run: |
+          cd "$BUILD_DIR"
+          make
+      - name: Tests
+        run: |
+          cd "$BUILD_DIR"
+          make check
+
+  # Microbenchmarks only compile here (runner timings are noise), so they do not rot
+  benchmarks:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libxcb-composite0-dev libxcb-ewmh-dev libxcb-icccm4-dev libxcb-image0-dev \
+            libxcb-randr0-dev libxcb-util0-dev libxcb1-dev libcairo2-dev python3-xcbgen \
+            libuv1-dev xcb-proto
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          ref: ${{ github.event.inputs.ref }}
+      - name: Build Benchmarks
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_DOC=OFF -DBUILD_BENCHMARKS=ON -DDISABLE_ALL=ON
+          cmake --build build -j4 --target all_benchmarks

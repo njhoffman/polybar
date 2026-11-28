@@ -50,12 +50,18 @@ jobs:
 
       - name: Create Release Archive
         run: |
+          # Without .git, CMake takes the version from version.txt: write the
+          # tag there (v3.7.2-nh.22 -> 3.7.2-nh.22), or a fork release would
+          # build as plain upstream 3.7.2
+          sed -i -E "s/^[0-9]+\.[0-9]+\.[0-9]+.*$/${TAG#v}/" "$DIR/version.txt"
+          grep -qx "${TAG#v}" "$DIR/version.txt"
           find "$DIR" -type d -name ".git" -exec rm -rf {} \+
           tar czf "$ARCHIVE" "$DIR"
           echo "SHA256SUM=$(sha256sum "$ARCHIVE" | cut -d ' ' -f 1)" >> "$GITHUB_ENV"
         env:
           DIR: ${{ env.POLYBAR_DIR }}
           ARCHIVE: ${{ env.POLYBAR_ARCHIVE }}
+          TAG: ${{ env.RELEASE_TAG }}
 
       - name: Get Upload URL
         id: get_upload_url
