@@ -37,6 +37,13 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.27] - 2026-11-28
+### Fixed
+- The bar could freeze for good while running an ipc hook (`custom/ipc`) or reading any command's output: the pipes polybar creates for a command were inherited by every other script started at the same moment, and one that kept running (a tail script, a background job) held the write end open, so the read never ended. The main thread blocks on that read for ipc hooks, which froze the whole bar (upstream [`#3017`](https://github.com/polybar/polybar/issues/3017), reported as freezes on i3 with some script modules). The pipes are now close-on-exec.
+
+### Added
+- `tests/x11/ipc_hook_hang.sh`: triggers an ipc hook while script modules keep starting background jobs and watches the main thread; on nh.26 it hangs within seconds.
+
 ## [3.7.2-nh.26] - 2026-11-28
 ### Changed
 - TODO.md: the CI items are done (first green fork runs: all 10 jobs); Actions on the fork run when dispatched, but pushes and releases do not trigger them yet.

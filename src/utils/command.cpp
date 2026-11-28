@@ -1,5 +1,6 @@
 #include "utils/command.hpp"
 
+#include <fcntl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -101,10 +102,18 @@ int command<output_policy::IGNORED>::get_exit_status() {
 
 command<output_policy::REDIRECTED>::command(const polybar::logger& logger, std::string cmd)
     : command<output_policy::IGNORED>(logger, move(cmd)) {
-  if (pipe(m_stdin) != 0) {
+  /*
+   * Close-on-exec: without it every other child forked while these pipes are
+   * open (other modules' scripts, on other threads) inherits them, and one that
+   * keeps running (a tail script, a background job) holds the write end open,
+   * so reading this command's output never sees EOF. An ipc hook read on the
+   * main thread then froze the whole bar (#3017). The child's dup2() onto
+   * stdin/stdout/stderr clears the flag on those copies.
+   */
+  if (pipe2(m_stdin, O_CLOEXEC) != 0) {
     throw command_error("Failed to allocate input stream");
   }
-  if (pipe(m_stdout) != 0) {
+  if (pipe2(m_stdout, O_CLOEXEC) != 0) {
     throw command_error("Failed to allocate output stream");
   }
 }

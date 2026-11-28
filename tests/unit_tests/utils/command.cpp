@@ -1,6 +1,9 @@
 #include "utils/command.hpp"
 
+#include <fcntl.h>
 #include <unistd.h>
+
+#include <chrono>
 
 #include "common/test.hpp"
 
@@ -46,4 +49,35 @@ TEST(Command, output) {
   cmd.wait();
 
   EXPECT_EQ(str, "polybar");
+}
+
+TEST(Command, pipesAreCloseOnExec) {
+  command<output_policy::REDIRECTED> cmd(null_logger, "echo polybar");
+  for (int fd : {cmd.get_stdin(PIPE_READ), cmd.get_stdin(PIPE_WRITE), cmd.get_stdout(PIPE_READ),
+           cmd.get_stdout(PIPE_WRITE)}) {
+    EXPECT_TRUE(fcntl(fd, F_GETFD) & FD_CLOEXEC) << "fd " << fd;
+  }
+}
+
+/**
+ * A command started while another's pipes are open must not inherit them: a
+ * long-running one would hold the write end, and reading the other command's
+ * output would not see EOF until it exits (#3017: an ipc hook read froze the
+ * bar).
+ */
+TEST(Command, otherChildrenDoNotHoldTheOutputOpen) {
+  command<output_policy::REDIRECTED> hook(null_logger, "echo polybar");
+  command<output_policy::IGNORED> background(null_logger, "sleep 3");
+  background.exec(false);
+
+  auto start = std::chrono::steady_clock::now();
+  hook.exec(false);
+  string out;
+  hook.tail([&out](string&& line) { out += line; });
+  hook.wait();
+  auto elapsed = std::chrono::steady_clock::now() - start;
+
+  EXPECT_EQ("polybar", out);
+  EXPECT_LT(elapsed, std::chrono::seconds(1));
+  background.terminate();
 }
