@@ -31,6 +31,10 @@ by [@stringlapse](https://github.com/stringlapse).
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
 
+## [3.7.2-nh.11] - 2026-11-28
+### Build
+- Unit tests use googletest v1.18.0 instead of its moving `main` branch (shallow clone), so test builds are reproducible. Building the tests needs CMake 3.16 or newer.
+
 ## [3.7.2-nh.10] - 2026-11-28
 ### Changed
 - `internal/cpu`: Load is counted like htop: time waiting on I/O counts as idle, and interrupt (irq, softirq) and steal time as busy. Before, I/O wait and interrupts were left out entirely, which overstated the load on systems with a lot of I/O wait (upstream PR [`#3202`](https://github.com/polybar/polybar/pull/3202)).
