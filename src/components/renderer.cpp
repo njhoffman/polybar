@@ -234,7 +234,7 @@ void renderer::end() {
 
   if (m_align != alignment::NONE) {
     m_log.trace_x("renderer: pop(%i)", static_cast<int>(m_align));
-    m_context->pop(&m_blocks[m_align].pattern);
+    pop_block(m_align);
 
     // Capture the concatenated block contents
     // so that it can be masked with the corner pattern
@@ -289,6 +289,21 @@ void renderer::end() {
   flush();
 
   m_sig.emit(signals::ui::changed{});
+}
+
+/**
+ * Pop the current group into the pattern of block a.
+ *
+ * An alignment can be entered more than once per render (a module in the
+ * center that prints %{l}...%{c}...); re-entering resets the block, so only the
+ * last pattern is drawn. Destroy the earlier one, which holds an X pixmap,
+ * instead of leaking it (#3242).
+ */
+void renderer::pop_block(alignment a) {
+  if (m_blocks[a].pattern != nullptr) {
+    m_context->destroy(&m_blocks[a].pattern);
+  }
+  m_context->pop(&m_blocks[a].pattern);
 }
 
 /**
@@ -779,7 +794,7 @@ void renderer::change_alignment(const tags::context& ctxt) {
 
     if (m_align != alignment::NONE) {
       m_log.trace_x("renderer: pop(%i)", static_cast<int>(m_align));
-      m_context->pop(&m_blocks[m_align].pattern);
+      pop_block(m_align);
     }
 
     m_align = align;

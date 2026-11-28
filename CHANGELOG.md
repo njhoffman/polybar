@@ -31,6 +31,13 @@ by [@stringlapse](https://github.com/stringlapse).
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
 
+## [3.7.2-nh.8] - 2026-11-28
+### Fixed
+- A module whose output switches alignment back to the block it started in (e.g. `%{l}...%{c}...` in `modules-center`) leaked one X pixmap per redraw, so a tailed `custom/script` grew polybar's X memory without bound ([`#3242`](https://github.com/polybar/polybar/issues/3242)).
+
+### Added
+- `tests/x11/script_pixmap_leak.sh POLYBAR [SECONDS]`: Xvfb check of polybar's X pixmap count under a fast tailed script (not part of ctest).
+
 ## [3.7.2-nh.7] - 2026-11-27
 ### Fixed
 - `internal/xwindow`: Once the bar itself had been the active window (window managers that focus the bar on click, e.g. spectrwm), it stopped receiving clicks, because the module overwrote and then cleared the bar window's event mask ([`#3243`](https://github.com/polybar/polybar/issues/3243)); upstream PR [`#3248`](https://github.com/polybar/polybar/pull/3248), see [Unreleased].

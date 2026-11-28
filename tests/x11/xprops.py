@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""xprops.py supported | active WIN | mask WIN | bar"""
+"""xprops.py supported | active WIN | mask WIN | pixmaps WIN | bar"""
 import sys
 from Xlib import X, Xatom, display
 
@@ -15,6 +15,12 @@ elif cmd == "mask":
     names = [n for n in ("ButtonPress", "ButtonRelease", "EnterWindow", "LeaveWindow", "PointerMotion",
                          "Exposure", "StructureNotify", "PropertyChange") if m & getattr(X, n + "Mask")]
     print(" ".join(names) or "(none)")
+elif cmd == "pixmaps":
+    # pixmaps held by the client that owns WIN (X-Resource extension)
+    win = int(sys.argv[2], 0)
+    counts = {d.get_atom_name(t.resource_type): t.count for t in d.res_query_client_resources(win).types}
+    size = d.res_query_client_pixmap_bytes(win).bytes
+    print(counts.get("PIXMAP", 0), size)
 elif cmd == "bar":
     for w in root.query_tree().children:
         cls = w.get_wm_class()

@@ -85,6 +85,7 @@ class renderer : public renderer_interface,
 
   void increase_x(double dx);
 
+  void pop_block(alignment a);
   void flush(alignment a);
   void highlight_clickable_areas();
 
