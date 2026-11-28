@@ -57,3 +57,14 @@ Reviewed: 2026-11-27
 
 - [ ] **No tests for module parsing logic.** (p2) [test] `tests/unit_tests` covers components, drawtypes, ipc, tags and utils, but no module code (fs mountinfo parsing, battery rate math). Extract the parsing into testable functions as part of the fs and battery fixes above.
 - [ ] **Config tests.** (p3) [test] Upstream PR #2976 adds config tests; consider pulling it.
+
+## 8. Benchmarking
+
+- [x] **Microbenchmarks (Google Benchmark).** (p2) [perf] `BUILD_BENCHMARKS` option, `benchmarks/` (tag parser, builder, config parser, string_util, rgba); Google Benchmark fetched at configure time, pinned to v1.9.1.
+    Builds warning-free on minerva (GCC, Release).
+- [x] **End-to-end harness.** (p2) [perf] `bench/run.py`: waits for load <= 0.25/core (refuses unless `--force`, which marks the record), then micro + Xvfb runs of `bench/configs/*.ini` (idle, 8 fast scripts, IPC flood), appending to `bench/results/<host>.jsonl`. `bench/compare.py` diffs two revisions on one host (5% noise threshold). Harness unit tests: `python3 -m unittest bench/test_bench.py`.
+- [ ] **Measure on minerva.** (p2) [chore] `bench/remote.sh minerva` copies the tree, builds at nice 19 and runs there (deps installed, stale `/usr/local/bin/polybar` removed). First baseline: v3.7.2-nh.2, the first revision that has the benchmarks.
+- [ ] **Idle CPU is below the measurement resolution.** (p3) [perf] `/proc/<pid>/stat` counts in 10 ms ticks, so the idle config reads 0 ms/s over short runs. Use `--duration 60` for idle, or read `schedstat` (ns) instead of utime+stime.
+- [ ] **Build benchmarks in CI.** (p3) [chore] Compile-only job (`-DBUILD_BENCHMARKS=ON`, target `all_benchmarks`) so they don't rot; no timing on CI runners.
+- [ ] **Pin googletest.** (p3) [test] `tests/CMakeLists.txt.in` fetches googletest at `main`, so test builds are not reproducible and can break on an upstream change. Pin a release tag.
+- [ ] **Local xpp edit.** (p3) [chore] `lib/xpp/CMakeLists.txt` has an uncommitted local change (2024-11) removing the xcbgen interpreter search; it shows as a dirty submodule. Commit it to a fork of xpp, or drop it.

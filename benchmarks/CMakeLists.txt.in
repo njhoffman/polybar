@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 3.5.0 FATAL_ERROR)
+
+project(benchmark-download NONE)
+
+include(ExternalProject)
+# Pinned to a release so results stay comparable across builds
+ExternalProject_Add(googlebenchmark
+  GIT_REPOSITORY    https://github.com/google/benchmark.git
+  GIT_TAG           v1.9.1
+  GIT_SHALLOW       ON
+  SOURCE_DIR        "${CMAKE_BINARY_DIR}/googlebenchmark-src"
+  BINARY_DIR        "${CMAKE_BINARY_DIR}/googlebenchmark-build"
+  CONFIGURE_COMMAND ""
+  BUILD_COMMAND     ""
+  INSTALL_COMMAND   ""
+  TEST_COMMAND      ""
+)

@@ -20,6 +20,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/pulseaudio`: Volume adjustments now preserve balance instead of volume ratios ([`#3123`](https://github.com/polybar/polybar/issues/3123), [`#3169`](https://github.com/polybar/polybar/pull/3169)) by [`@parmort`](https://github.com/parmort)
 - When the `-r` flag is provided, and RandR reports zero connected active screens, polybar will not restart. This fixes polybar dying on some laptops when the lid is closed. ([`#3078`](https://github.com/polybar/polybar/pull/3078))).
 
+## [3.7.2-nh.2] - 2026-11-27
+### Added
+- Benchmarks: `-DBUILD_BENCHMARKS=ON` builds microbenchmarks of the tag parser, builder, config parser, string and color utilities; `bench/run.py` runs them plus end-to-end Xvfb runs (CPU, peak memory, IPC latency) on a quiet machine and records results per host in `bench/results/`; `bench/compare.py` compares two revisions; `bench/remote.sh HOST` benchmarks on another machine (`--build-only` to just compile there).
+
 ## [3.7.2-nh.1] - 2026-11-27
 First release of the njhoffman/polybar fork, based on upstream master (3.7.2 plus the [Unreleased] changes above).
 ### Added
