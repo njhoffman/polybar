@@ -188,6 +188,15 @@ namespace tags {
   void parser::parse_single_tag_content() {
     char c = next();
 
+    /*
+     * %{%} is the text "%{", not a tag: modules write it for text from outside
+     * the config (window titles, ...), so that it cannot inject tags.
+     */
+    if (c == '%') {
+      buf.emplace_back(string{"%{"});
+      return;
+    }
+
     /**
      * %{U...} is a special case because it produces over and underline tags.
      */

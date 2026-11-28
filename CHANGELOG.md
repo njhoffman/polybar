@@ -31,6 +31,14 @@ by [@stringlapse](https://github.com/stringlapse).
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
 
+## [3.7.2-nh.17] - 2026-11-28
+### Added
+- The `%{%}` tag: a literal `%{`, for text that must not be parsed as tags. Scripts that print outside text can use it too (see `doc/user/actions.rst`).
+- `tests/x11/xwindow_title_tags.sh`: Xvfb check that a window title cannot create a clickable command; `tests/x11/xprops.py window TITLE` maps a titled window without xterm.
+
+### Security
+- Window titles, mpd song tags and Wi-Fi ESSIDs are shown as text, no longer parsed as formatting tags or tokens (upstream [`#1701`](https://github.com/polybar/polybar/issues/1701)). A window titled `%{A1:cmd:}x%{A}` made a clickable area on the bar that ran `cmd` through the shell; a malformed tag could hang the bar. Affects `internal/xwindow` (`%title%`, `%class%`, `%instance%`), `internal/mpd` (`%artist%`, `%album-artist%`, `%album%`, `%title%`, `%date%`) and `internal/network` (`%essid%`). Token and label `maxlen` still apply and cannot cut the escaping in half.
+
 ## [3.7.2-nh.16] - 2026-11-28
 ### Changed
 - TODO.md: new items from a pass over upstream's open issues and PRs, ranked by what the local config uses: window titles parsed as format tags (#1701), pulseaudio crashing when pipewire restarts (#3240, #1580), i3 freezes, self-referencing config values (#783), the module update/build race (#1732), and smaller network, date, truncation, reload and font items.

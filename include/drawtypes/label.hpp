@@ -71,10 +71,18 @@ namespace drawtypes {
     void reset_tokens(const string& tokenized);
     bool has_token(const string& token) const;
     void replace_token(const string& token, string replacement);
+    /*
+     * Like replace_token, for text from outside the config (window titles, song
+     * metadata, ESSIDs): it is shown as written, never parsed as formatting tags
+     * or as other tokens.
+     */
+    void replace_token_literal(const string& token, string replacement);
     void replace_defined_values(const label_t& label);
     void copy_undefined(const label_t& label);
 
    private:
+    void replace_token_impl(const string& token, string replacement, bool literal);
+
     string m_text{};
     string m_tokenized{};
     const vector<token> m_tokens{};

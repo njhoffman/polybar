@@ -269,11 +269,12 @@ namespace modules {
 
     if (m_label_song) {
       m_label_song->reset_tokens();
-      m_label_song->replace_token("%artist%", !artist.empty() ? artist : "untitled artist");
-      m_label_song->replace_token("%album-artist%", !album_artist.empty() ? album_artist : "untitled album artist");
-      m_label_song->replace_token("%album%", !album.empty() ? album : "untitled album");
-      m_label_song->replace_token("%title%", !title.empty() ? title : "untitled track");
-      m_label_song->replace_token("%date%", !date.empty() ? date : "unknown date");
+      m_label_song->replace_token_literal("%artist%", !artist.empty() ? artist : "untitled artist");
+      m_label_song->replace_token_literal(
+          "%album-artist%", !album_artist.empty() ? album_artist : "untitled album artist");
+      m_label_song->replace_token_literal("%album%", !album.empty() ? album : "untitled album");
+      m_label_song->replace_token_literal("%title%", !title.empty() ? title : "untitled track");
+      m_label_song->replace_token_literal("%date%", !date.empty() ? date : "unknown date");
     }
 
     if (m_label_time) {

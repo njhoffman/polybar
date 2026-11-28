@@ -164,7 +164,7 @@ namespace modules {
       if (m_wired) {
         label->replace_token("%linkspeed%", m_wired->linkspeed());
       } else if (m_wireless) {
-        label->replace_token("%essid%", m_wireless->essid());
+        label->replace_token_literal("%essid%", m_wireless->essid());
         label->replace_token("%signal%", to_string(m_signal));
         label->replace_token("%quality%", to_string(m_quality));
       }

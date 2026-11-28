@@ -1,5 +1,6 @@
 #include "drawtypes/label.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -8,6 +9,44 @@
 POLYBAR_NS
 
 namespace drawtypes {
+  namespace {
+    /*
+     * Literal text (replace_token_literal) carries each of its '%' as this
+     * one-byte marker until get(), so that neither a later token replacement nor
+     * the truncation to minlen/maxlen can see or split a tag in it: a marker
+     * followed by '{' becomes the %{%} tag (a literal "%{"), any other marker
+     * a plain '%'.
+     */
+    constexpr char LITERAL_PERCENT = '\x1a';
+
+    string mark_literal_percent(string text) {
+      // A marker already in outside text would only ever turn into a literal
+      // '%', but drop it so the text shows what it said.
+      text.erase(std::remove(text.begin(), text.end(), LITERAL_PERCENT), text.end());
+      std::replace(text.begin(), text.end(), '%', LITERAL_PERCENT);
+      return text;
+    }
+
+    string expand_literal_percent(string text) {
+      if (text.find(LITERAL_PERCENT) == string::npos) {
+        return text;
+      }
+      string out;
+      out.reserve(text.size() + 8);
+      for (size_t i = 0; i < text.size(); i++) {
+        if (text[i] != LITERAL_PERCENT) {
+          out += text[i];
+        } else if (i + 1 < text.size() && text[i + 1] == '{') {
+          out += "%{%}";
+          i++;
+        } else {
+          out += '%';
+        }
+      }
+      return out;
+    }
+  } // namespace
+
   /**
    * Gets the text from the label as it should be rendered
    *
@@ -24,7 +63,7 @@ namespace drawtypes {
           text = string_util::utf8_truncate(std::move(text), m_maxlen);
         }
       }
-      return text;
+      return expand_literal_percent(std::move(text));
     }
 
     const size_t num_fill_chars = m_minlen - len;
@@ -42,7 +81,7 @@ namespace drawtypes {
         --left_fill_len;
       }
     }
-    return string(left_fill_len, ' ') + m_tokenized + string(right_fill_len, ' ');
+    return expand_literal_percent(string(left_fill_len, ' ') + m_tokenized + string(right_fill_len, ' '));
   }
 
   label::operator bool() {
@@ -76,8 +115,20 @@ namespace drawtypes {
   }
 
   void label::replace_token(const string& token, string replacement) {
+    replace_token_impl(token, std::move(replacement), false);
+  }
+
+  void label::replace_token_literal(const string& token, string replacement) {
+    replace_token_impl(token, std::move(replacement), true);
+  }
+
+  void label::replace_token_impl(const string& token, string replacement, bool literal) {
     if (!has_token(token)) {
       return;
+    }
+
+    if (literal) {
+      replacement = mark_literal_percent(std::move(replacement));
     }
 
     for (auto&& tok : m_tokens) {

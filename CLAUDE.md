@@ -54,9 +54,10 @@ Install the user's own build with the shell recipe (`~/.shell`):
 ### X11 checks (Xvfb, not in ctest)
 
 `tests/x11/xwindow_event_mask.sh POLYBAR` and
-`tests/x11/script_pixmap_leak.sh POLYBAR [SECONDS]` run a bar on Xvfb and print
+`tests/x11/script_pixmap_leak.sh POLYBAR [SECONDS]` and
+`tests/x11/xwindow_title_tags.sh POLYBAR` run a bar on Xvfb and print
 `ok` or `FAIL`; `tests/x11/xprops.py` sets EWMH root properties and reads event
-masks and pixmap counts (X-Resource). They need Xvfb, xdotool, xterm and
+masks and pixmap counts (X-Resource), and `window TITLE` maps a titled window. They need Xvfb, xdotool, xterm and
 python3-xlib (all on minerva). Run them against an old binary first to see them
 fail. Pitfalls found the hard way:
 

@@ -101,6 +101,20 @@ just as we would regular commands:
   %{A1:firefox:}%{A3:#mydate.toggle:}Opens firefox on left-click and toggles the
   date on right-click %{A}%{A}
 
+.. note::
+
+  Text that comes from outside your config is never parsed as tags: the
+  ``%title%``, ``%class%`` and ``%instance%`` tokens of ``internal/xwindow``,
+  the song tokens of ``internal/mpd`` and ``%essid%`` of ``internal/network``.
+  A window title containing ``%{A1:...:}`` is shown as text instead of creating
+  a clickable command. Polybar writes such text with the ``%{%}`` tag, which
+  stands for a literal ``%{``; you can use it yourself, e.g. ``%{%}F#f00}``
+  shows ``%{F#f00}``.
+
+  Output of ``custom/script`` modules is still parsed, since scripts print tags
+  on purpose. A script that prints text from elsewhere (song titles, web pages)
+  should replace ``%{`` in it with ``%{%}``.
+
 Finally, polybar's `Inter Process Communication
 <https://github.com/polybar/polybar/wiki/Inter-process-messaging>`_ (IPC) can
 also be used to trigger actions:

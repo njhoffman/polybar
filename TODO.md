@@ -61,7 +61,7 @@ Work continues on minerva (`~/ghq/github.com/njhoffman/polybar`); see `CLAUDE.md
 
 ## 4. Crashes, freezes and untrusted text
 
-- [ ] **Window titles are parsed as format tags.** (p1) [bug] Upstream #1701 (confirmed in code, not yet on Xvfb). `src/modules/xwindow.cpp:137` puts `%title%`, `%instance%` and `%class%` into the label unescaped, and the tag parser has no escape syntax (`src/tags/parser.cpp:68`).
+- [x] **Window titles are parsed as format tags.** (p1) [bug] Upstream #1701, reproduced on Xvfb (one click on the bar ran the command in a window title). Done in 3.7.2-nh.17: new `%{%}` tag (literal `%{`) and `label::replace_token_literal` for xwindow, mpd and ESSID tokens; the escaping is applied after `maxlen` truncation so it cannot be split. Tests: `tests/unit_tests/drawtypes/label.cpp`, `tags/parser.cpp`, `tests/x11/xwindow_title_tags.sh`. Below, the original notes. `src/modules/xwindow.cpp:137` puts `%title%`, `%instance%` and `%class%` into the label unescaped, and the tag parser has no escape syntax (`src/tags/parser.cpp:68`).
     A title containing `%{A1:cmd:}text%{A}` (a web page, a remote shell setting the terminal title) becomes a clickable area that runs `cmd` through the shell; a malformed tag freezes the bar (the reporter's case). The config has an `internal/xwindow` module.
     Fix: add an escape for literal `%{` to the parser and escape tokens that carry outside text (xwindow, mpd metadata, network ESSID) in one helper; test in `tests/unit_tests/tags/parser.cpp` and an Xvfb check that sets a hostile `_NET_WM_NAME`. Same risk on the config side: `scripts/now-playing.sh` and `weather.sh` print third-party text into `custom/script` output.
 - [ ] **pulseaudio crashes when the sound server restarts.** (p1) [bug] Upstream #3240 (segfault in `pa_operation_get_state` after `systemctl --user restart pipewire.service`), #1580 (crash on click after `pulseaudio -k`), #1808. This machine runs `pipewire-pulse`, and the config has an `internal/pulseaudio` module.
@@ -87,6 +87,8 @@ Work continues on minerva (`~/ghq/github.com/njhoffman/polybar`); see `CLAUDE.md
 
 - [ ] **No tests for module parsing logic.** (p2) [test] `tests/unit_tests/modules/` exists since 3.7.2-nh.4 with the fs mountinfo parser and battery math. Extract the parsing into testable functions as part of the fs and battery fixes above.
 - [ ] **Config tests.** (p3) [test] Upstream PR #2976 adds config tests; consider pulling it.
+- [ ] **Escape outside text in the local scripts.** (p2) [bug] Config side of #1701: `~/.config/polybar/scripts/now-playing.sh` and `weather.sh` print song titles and weather text into `custom/script` output, which is still parsed. Replace `%{` with `%{%}` in what they print (needs the nh.17 binary).
+- [ ] **`xwindow_event_mask.sh` cannot find its xterm on minerva.** (p3) [test] Since the move to minerva the script prints "no bar or other window": `xdotool search --name` finds no xterm window on Xvfb there. Switch it to `xprops.py window`, as `xwindow_title_tags.sh` does.
 - [ ] **X11 checks are outside ctest.** (p3) [test] `tests/x11/*.sh` run only by hand. Register them in ctest under a label (`x11`) that skips when `Xvfb`/`xdotool` are missing, so `ctest -L x11` runs them and the default run stays headless.
 
 ## 8. Benchmarking

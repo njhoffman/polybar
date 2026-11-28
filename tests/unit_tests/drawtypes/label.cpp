@@ -107,3 +107,68 @@ TEST_P(GetTest, soundness) {
   EXPECT_TRUE(m_label->m_maxlen == 0 || actual.length() <= m_label->m_maxlen) << "Returned text is longer than maxlen";
   EXPECT_GE(actual.length(), m_label->m_minlen) << "Returned text is shorter than minlen";
 }
+
+// Literal tokens (replace_token_literal) {{{
+
+namespace {
+  label_t literal_label(const string& text, vector<token> tokens, size_t maxlen = 0_z, bool ellipsis = true) {
+    return std::make_shared<label>(text, rgba{}, rgba{}, rgba{}, rgba{}, 0, side_values{ZERO_SPACE, ZERO_SPACE},
+        side_values{ZERO_SPACE, ZERO_SPACE}, 0, maxlen, alignment::LEFT, ellipsis, move(tokens));
+  }
+} // namespace
+
+TEST(LabelLiteral, plainTextUnchanged) {
+  auto l = literal_label("<%title%>", {{"%title%"}});
+  l->replace_token_literal("%title%", "Firefox - 50% done");
+  EXPECT_EQ("<Firefox - 50% done>", l->get());
+}
+
+TEST(LabelLiteral, tagsBecomeLiteral) {
+  auto l = literal_label("%title%", {{"%title%"}});
+  l->replace_token_literal("%title%", "%{A1:rm -rf ~:}x%{A}");
+  EXPECT_EQ("%{%}A1:rm -rf ~:}x%{%}A}", l->get());
+}
+
+TEST(LabelLiteral, configTagsKept) {
+  auto l = literal_label("%{F#ff0000}%title%%{F-}", {{"%title%"}});
+  l->replace_token_literal("%title%", "%{B#000}");
+  EXPECT_EQ("%{F#ff0000}%{%}B#000}%{F-}", l->get());
+}
+
+TEST(LabelLiteral, noTokenInjection) {
+  auto l = literal_label("%title% %class%", {{"%title%"}, {"%class%"}});
+  l->replace_token_literal("%title%", "say %class%");
+  l->replace_token_literal("%class%", "XTerm");
+  EXPECT_EQ("say %class% XTerm", l->get());
+}
+
+TEST(LabelLiteral, regularTokenStillParsesTags) {
+  auto l = literal_label("%output%", {{"%output%"}});
+  l->replace_token("%output%", "%{F#fff}x");
+  EXPECT_EQ("%{F#fff}x", l->get());
+}
+
+TEST(LabelLiteral, tokenMaxlenDoesNotSplit) {
+  // %title:0:3:...%: the cut lands between '%' and '{'
+  auto l = literal_label("%title%{x}", {{"%title%", 0, 3, "..."}});
+  l->replace_token_literal("%title%", "ab%{A1:cmd:}");
+  EXPECT_EQ("ab%...{x}", l->get());
+}
+
+TEST(LabelLiteral, labelMaxlenDoesNotSplit) {
+  auto l = literal_label("%title%", {{"%title%"}}, 3, false);
+  l->replace_token_literal("%title%", "a%{A1:cmd:}");
+  EXPECT_EQ("a%{%}", l->get());
+
+  auto cut = literal_label("%title%{x}", {{"%title%"}}, 2, false);
+  cut->replace_token_literal("%title%", "a%{");
+  EXPECT_EQ("a%", cut->get());
+}
+
+TEST(LabelLiteral, markerInInputDropped) {
+  auto l = literal_label("%title%", {{"%title%"}});
+  l->replace_token_literal("%title%", "a\x1a{F#f00}b");
+  EXPECT_EQ("a{F#f00}b", l->get());
+}
+
+// }}}

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""xprops.py supported | active WIN | mask WIN | pixmaps WIN | bar"""
+"""xprops.py supported | active WIN | mask WIN | pixmaps WIN | bar | window TITLE"""
 import sys
+import time
 from Xlib import X, Xatom, display
 
 d = display.Display()
@@ -27,4 +28,15 @@ elif cmd == "bar":
         if cls and "polybar" in cls:
             print(hex(w.id))
             break
+elif cmd == "window":
+    # map a window titled TITLE (_NET_WM_NAME and WM_NAME), print its id, keep it until killed
+    w = root.create_window(500, 300, 100, 100, 0, d.screen().root_depth, X.InputOutput, X.CopyFromParent)
+    title = sys.argv[2].encode()
+    w.change_property(d.intern_atom("_NET_WM_NAME"), d.intern_atom("UTF8_STRING"), 8, title)
+    w.change_property(Xatom.WM_NAME, Xatom.STRING, 8, title)
+    w.map()
+    d.sync()
+    print(hex(w.id), flush=True)
+    while True:
+        time.sleep(1)
 d.sync()

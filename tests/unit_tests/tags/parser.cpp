@@ -157,6 +157,30 @@ TEST_F(TagParserTest, text) {
   p.expect_done();
 }
 
+TEST_F(TagParserTest, literalPercentBrace) {
+  p.setup_parser_test("%{%}");
+  p.expect_text("%{");
+  p.expect_done();
+}
+
+TEST_F(TagParserTest, literalHidesTag) {
+  p.setup_parser_test("a%{%}A1:cmd:}b%{%}A}");
+  p.expect_text("a");
+  p.expect_text("%{");
+  p.expect_text("A1:cmd:}b");
+  p.expect_text("%{");
+  p.expect_text("A}");
+  p.expect_done();
+}
+
+TEST_F(TagParserTest, literalBetweenTags) {
+  p.setup_parser_test("%{F#ff0000}%{%}%{F-}");
+  p.expect_color(syntaxtag::F, "#ff0000");
+  p.expect_text("%{");
+  p.expect_color_reset(syntaxtag::F);
+  p.expect_done();
+}
+
 // Single Tag {{{
 
 // Parse Single Color {{{
