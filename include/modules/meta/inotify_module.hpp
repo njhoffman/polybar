@@ -22,7 +22,10 @@ namespace modules {
       try {
         // Warm up module output before entering the loop
         std::unique_lock<std::mutex> guard(this->m_updatelock);
-        CAST_MOD(Impl)->on_event({});
+        {
+          std::lock_guard<std::mutex> build_guard(this->m_buildlock);
+          CAST_MOD(Impl)->on_event({});
+        }
         CAST_MOD(Impl)->broadcast();
         guard.unlock();
 
@@ -66,7 +69,14 @@ namespace modules {
 
           if (w.poll(1000 / watches.size())) {
             auto event = w.get_event();
-            if (CAST_MOD(Impl)->on_event(event)) {
+            bool changed;
+            {
+              // on_event() rewrites what get_output() reads (#1732); the poll
+              // above stays outside the build lock
+              std::lock_guard<std::mutex> build_guard(this->m_buildlock);
+              changed = CAST_MOD(Impl)->on_event(event);
+            }
+            if (changed) {
               CAST_MOD(Impl)->broadcast();
             }
             CAST_MOD(Impl)->idle();

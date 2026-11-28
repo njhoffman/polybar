@@ -2,6 +2,9 @@
 
 #include <i3ipc++/ipc.hpp>
 
+#include <atomic>
+#include <optional>
+
 #include "components/config.hpp"
 #include "modules/meta/event_module.hpp"
 #include "modules/meta/types.hpp"
@@ -82,6 +85,10 @@ namespace modules {
 
     label_t m_modelabel;
     bool m_modeactive{false};
+    // set by the mode event in has_event(), applied by update()
+    std::optional<string> m_pending_mode;
+    // set by stop() before it shuts the sockets down
+    std::atomic_bool m_stopping{false};
 
     /**
      * Separator that is inserted in between workspaces

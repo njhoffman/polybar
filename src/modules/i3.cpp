@@ -83,13 +83,9 @@ namespace modules {
 
     try {
       if (m_modelabel) {
-        m_ipc->on_mode_event = [this](const i3ipc::mode_t& mode) {
-          m_modeactive = (mode.change != DEFAULT_MODE);
-          if (m_modeactive) {
-            m_modelabel->reset_tokens();
-            m_modelabel->replace_token("%mode%", mode.change);
-          }
-        };
+        // runs inside has_event(), without the build lock: only record the
+        // mode here, update() changes the label (#1732)
+        m_ipc->on_mode_event = [this](const i3ipc::mode_t& mode) { m_pending_mode = mode.change; };
       }
       m_ipc->subscribe(i3ipc::ET_WORKSPACE | i3ipc::ET_MODE);
     } catch (const exception& err) {
@@ -102,6 +98,9 @@ namespace modules {
   }
 
   void i3_module::stop() {
+    // before the sockets go: has_event() must see the failed read as the end,
+    // not reconnect (which raced with this thread over the socket fd)
+    m_stopping = true;
     try {
       if (m_ipc) {
         m_log.info("%s: Disconnecting from socket", name());
@@ -119,6 +118,9 @@ namespace modules {
       m_ipc->handle_event();
       return true;
     } catch (const exception& err) {
+      if (m_stopping) {
+        return false;
+      }
       try {
         m_log.warn("%s: Attempting to reconnect socket (reason: %s)", name(), err.what());
         m_ipc->connect_event_socket(true);
@@ -131,6 +133,15 @@ namespace modules {
   }
 
   bool i3_module::update() {
+    if (m_pending_mode) {
+      m_modeactive = (*m_pending_mode != DEFAULT_MODE);
+      if (m_modeactive) {
+        m_modelabel->reset_tokens();
+        m_modelabel->replace_token("%mode%", *m_pending_mode);
+      }
+      m_pending_mode.reset();
+    }
+
     /*
      * update only populates m_workspaces and those are only needed when
      * <label-state> appears in the format

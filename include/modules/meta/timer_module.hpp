@@ -35,8 +35,12 @@ namespace modules {
     void runner() {
       this->m_log.trace("%s: Thread id = %i", this->name(), concurrency_util::thread_id(this_thread::get_id()));
 
+      // update() rewrites the labels that get_output() reads on the render
+      // thread, so it holds the build lock too (#1732)
       const auto check = [&]() -> bool {
-        std::unique_lock<std::mutex> guard(this->m_updatelock);
+        std::lock(this->m_buildlock, this->m_updatelock);
+        std::lock_guard<std::mutex> build_guard(this->m_buildlock, std::adopt_lock);
+        std::lock_guard<std::mutex> update_guard(this->m_updatelock, std::adopt_lock);
         return CAST_MOD(Impl)->update();
       };
 

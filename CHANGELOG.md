@@ -31,6 +31,14 @@ by [@stringlapse](https://github.com/stringlapse).
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
 
+## [3.7.2-nh.20] - 2026-11-28
+### Fixed
+- Modules no longer change their labels while the bar is drawing them. Timer modules (cpu, memory, date, network, ...), event modules (i3, pulseaudio, ...) and inotify modules (backlight, battery) now update under the same lock the bar renders with, but still wait for events (an i3 socket, inotify) without it, so a quiet i3 never holds up the bar (upstream [`#1732`](https://github.com/polybar/polybar/issues/1732)). Found and checked with ThreadSanitizer.
+- `internal/i3`: the mode label is changed in the module's update, not in the i3 event callback; stopping the module (on reload or exit) no longer reconnects to i3 while the sockets are being closed.
+
+### Added
+- `tests/x11/module_races.sh`: runs timer, event (with its own i3), and script modules under a ThreadSanitizer build with clicks, IPC and reloads, and fails on races in polybar code.
+
 ## [3.7.2-nh.19] - 2026-11-28
 ### Fixed
 - A config value that references itself, directly (`background = ${bar/top.background}`) or through other keys, no longer crashes polybar with a stack overflow: it is a config error that names the cycle, e.g. `Circular reference: ${colors.a} -> ${colors.b} -> ${colors.a}` (upstream [`#783`](https://github.com/polybar/polybar/issues/783)).

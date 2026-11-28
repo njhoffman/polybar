@@ -56,7 +56,8 @@ Install the user's own build with the shell recipe (`~/.shell`):
 `tests/x11/xwindow_event_mask.sh POLYBAR` and
 `tests/x11/script_pixmap_leak.sh POLYBAR [SECONDS]`,
 `tests/x11/xwindow_title_tags.sh POLYBAR` and
-`tests/x11/pulseaudio_reconnect.sh POLYBAR` (restarts the real sound server) run a bar on Xvfb and print
+`tests/x11/pulseaudio_reconnect.sh POLYBAR` (restarts the real sound server) and
+`tests/x11/module_races.sh POLYBAR POLYBAR_MSG` (a `-fsanitize=thread` build in `build/tsan`, see the script) run a bar on Xvfb and print
 `ok` or `FAIL`; `tests/x11/xprops.py` sets EWMH root properties and reads event
 masks and pixmap counts (X-Resource), and `window TITLE` maps a titled window. They need Xvfb, xdotool, xterm and
 python3-xlib (all on minerva). Run them against an old binary first to see them
