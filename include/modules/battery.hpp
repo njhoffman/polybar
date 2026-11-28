@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "common.hpp"
 #include "modules/meta/inotify_module.hpp"
 #include "modules/meta/types.hpp"
@@ -7,6 +9,38 @@
 POLYBAR_NS
 
 namespace modules {
+  /**
+   * Battery math, kept free of sysfs so it can be tested.
+   *
+   * Units follow the kernel (sysfs-class-power): charge in uAh with current in
+   * uA, or energy in uWh with power in uW; voltage in uV. A rate is negative
+   * on some drivers while discharging.
+   */
+  namespace battery_util {
+    /**
+     * Integer value of a sysfs attribute (surrounding whitespace allowed);
+     * nullopt if it is empty, not a number or out of range
+     */
+    std::optional<long long> parse_sysfs_value(const string& contents);
+
+    /**
+     * Seconds until full (charging) or empty (discharging) at the given rate;
+     * 0 when the rate is 0 or nothing is left to charge or discharge
+     */
+    unsigned long seconds_remaining(long long now, long long full, long long rate, bool charging);
+
+    /**
+     * Watts drawn or supplied: rate is current (uA, with voltage in uV) when
+     * from_current is set, else power (uW, voltage unused). Always positive.
+     */
+    double consumption_watts(long long rate, long long voltage, bool from_current);
+
+    /**
+     * Watts with two decimals
+     */
+    string format_watts(double watts);
+  } // namespace battery_util
+
   class battery_module : public inotify_module<battery_module> {
    public:
     enum class state {
@@ -43,8 +77,8 @@ namespace modules {
 
     using state_reader = mutex_wrapper<value_reader<bool /* is_charging */>>;
     using capacity_reader = mutex_wrapper<value_reader<int /* percentage */>>;
-    using rate_reader = mutex_wrapper<value_reader<unsigned long /* seconds */>>;
-    using consumption_reader = mutex_wrapper<value_reader<string /* watts */>>;
+    using rate_reader = mutex_wrapper<value_reader<std::optional<unsigned long> /* seconds, nullopt if unknown */>>;
+    using consumption_reader = mutex_wrapper<value_reader<string /* watts, empty if unknown */>>;
 
    public:
     explicit battery_module(const bar_settings&, string, const config&);

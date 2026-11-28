@@ -20,6 +20,11 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/pulseaudio`: Volume adjustments now preserve balance instead of volume ratios ([`#3123`](https://github.com/polybar/polybar/issues/3123), [`#3169`](https://github.com/polybar/polybar/pull/3169)) by [`@parmort`](https://github.com/parmort)
 - When the `-r` flag is provided, and RandR reports zero connected active screens, polybar will not restart. This fixes polybar dying on some laptops when the lid is closed. ([`#3078`](https://github.com/polybar/polybar/pull/3078))).
 
+## [3.7.2-nh.5] - 2026-11-27
+### Fixed
+- `internal/battery`: `%time%` and `%consumption%` were garbage on drivers that report discharge current as negative ([`#3219`](https://github.com/polybar/polybar/issues/3219)), and `%time%` was huge while charging when the charge read slightly above full.
+- `internal/battery`: Capacity, rate and full-capacity files are no longer mixed across the charge (Ah) and energy (Wh) families, which gave numbers off by about the voltage. If the matching rate file (or `voltage_now`, for current) is missing, the module still loads and `%time%` and `%consumption%` are empty, where it used to refuse to start without `voltage_now`.
+
 ## [3.7.2-nh.4] - 2026-11-27
 ### Fixed
 - `internal/fs`: Mount points whose path contains a space, tab, newline or backslash were reported as not mounted ([`#3214`](https://github.com/polybar/polybar/issues/3214)).

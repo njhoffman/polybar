@@ -1,5 +1,13 @@
 #include "modules/battery.hpp"
 
+#include <cctype>
+#include <cerrno>
+#include <cmath>
+#include <cstdlib>
+#include <iomanip>
+#include <limits>
+#include <sstream>
+
 #include "drawtypes/animation.hpp"
 #include "drawtypes/label.hpp"
 #include "drawtypes/progressbar.hpp"
@@ -13,6 +21,46 @@ POLYBAR_NS
 
 namespace modules {
   template class module<battery_module>;
+
+  namespace battery_util {
+    std::optional<long long> parse_sysfs_value(const string& contents) {
+      string value = string_util::trim(contents, [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; });
+      if (value.empty()) {
+        return std::nullopt;
+      }
+      char* end = nullptr;
+      errno = 0;
+      long long parsed = std::strtoll(value.c_str(), &end, 10);
+      if (errno == ERANGE || end != value.c_str() + value.size()) {
+        return std::nullopt;
+      }
+      return parsed;
+    }
+
+    unsigned long seconds_remaining(long long now, long long full, long long rate, bool charging) {
+      // in double: no wrap-around for now > full, and std::abs(LLONG_MIN) is not an issue
+      double left = charging ? static_cast<double>(full) - static_cast<double>(now) : static_cast<double>(now);
+      double speed = std::fabs(static_cast<double>(rate));
+      if (left <= 0 || speed == 0) {
+        return 0UL;
+      }
+      double seconds = 3600.0 * left / speed;
+      double max = static_cast<double>(std::numeric_limits<unsigned long>::max());
+      return seconds >= max ? std::numeric_limits<unsigned long>::max() : static_cast<unsigned long>(seconds);
+    }
+
+    double consumption_watts(long long rate, long long voltage, bool from_current) {
+      double watts = from_current ? (static_cast<double>(rate) / 1e6) * (static_cast<double>(voltage) / 1e6)
+                                  : static_cast<double>(rate) / 1e6;
+      return std::fabs(watts);
+    }
+
+    string format_watts(double watts) {
+      std::ostringstream out;
+      out << std::fixed << std::setprecision(2) << watts;
+      return out.str();
+    }
+  } // namespace battery_util
 
   template <typename ValueReader>
   typename ValueReader::return_type read(ValueReader& reader) {
@@ -45,10 +93,16 @@ namespace modules {
     }
 
     // Make capacity reader
+    //
+    // The rate and full-capacity files are taken from the family of the *_now
+    // file found: charge (uAh) goes with current (uA), energy (uWh) with power
+    // (uW). Mixing them is off by a factor of the voltage.
     if ((m_fcapnow = file_util::pick({path_battery + "charge_now", path_battery + "energy_now"})).empty()) {
       throw module_error("No suitable way to get current capacity value");
-    } else if ((m_fcapfull = file_util::pick({path_battery + "charge_full", path_battery + "energy_full"})).empty()) {
-      throw module_error("No suitable way to get max capacity value");
+    }
+    const bool from_current = m_fcapnow == path_battery + "charge_now";
+    if (!file_util::exists((m_fcapfull = path_battery + (from_current ? "charge_full" : "energy_full")))) {
+      throw module_error("No suitable way to get max capacity value (" + m_fcapfull + " is missing)");
     }
 
     m_capacity_reader = make_unique<capacity_reader>([=] {
@@ -57,55 +111,45 @@ namespace modules {
       return math_util::percentage(cap_now, 0UL, cap_max);
     });
 
-    // Make rate reader
-    if ((m_fvoltage = file_util::pick({path_battery + "voltage_now"})).empty()) {
-      throw module_error("No suitable way to get current voltage value");
-    } else if ((m_frate = file_util::pick({path_battery + "current_now", path_battery + "power_now"})).empty()) {
-      throw module_error("No suitable way to get current charge rate value");
+    // Make rate and consumption readers; without a rate file (or, for current,
+    // a voltage) %time% and %consumption% are left empty
+    if (!file_util::exists((m_frate = path_battery + (from_current ? "current_now" : "power_now")))) {
+      m_log.warn("%s: %s is missing; %%time%% and %%consumption%% will be empty", name(), m_frate);
+      m_frate.clear();
+    }
+    if (!file_util::exists((m_fvoltage = path_battery + "voltage_now"))) {
+      m_fvoltage.clear();
+      if (from_current && !m_frate.empty()) {
+        m_log.warn("%s: %svoltage_now is missing; %%consumption%% will be empty", name(), path_battery);
+      }
     }
 
-    m_rate_reader = make_unique<rate_reader>([this] {
-      unsigned long rate{static_cast<unsigned long>(std::abs(std::strtol(file_util::contents(m_frate).c_str(), nullptr, 10)))};
-      unsigned long volt{std::strtoul(file_util::contents(m_fvoltage).c_str(), nullptr, 10) / 1000UL};
-      unsigned long now{std::strtoul(file_util::contents(m_fcapnow).c_str(), nullptr, 10)};
-      unsigned long max{std::strtoul(file_util::contents(m_fcapfull).c_str(), nullptr, 10)};
-      unsigned long cap{read(*m_state_reader) ? max - now : now};
-
-      if (rate && volt && cap) {
-        auto remaining = (cap / volt);
-        auto current_rate = (rate / volt);
-
-        if (remaining && current_rate) {
-          return 3600UL * remaining / current_rate;
-        }
+    m_rate_reader = make_unique<rate_reader>([this]() -> std::optional<unsigned long> {
+      if (m_frate.empty()) {
+        return std::nullopt;
       }
-
-      return 0UL;
+      auto rate = battery_util::parse_sysfs_value(file_util::contents(m_frate));
+      auto now = battery_util::parse_sysfs_value(file_util::contents(m_fcapnow));
+      auto full = battery_util::parse_sysfs_value(file_util::contents(m_fcapfull));
+      if (!rate || !now || !full) {
+        return std::nullopt;
+      }
+      return battery_util::seconds_remaining(*now, *full, *rate, read(*m_state_reader));
     });
 
-    // Make consumption reader
-    m_consumption_reader = make_unique<consumption_reader>([this] {
-      float consumption;
-
-      // if the rate we found was the current, calculate power (P = I*V)
-      if (string_util::contains(m_frate, "current_now")) {
-        unsigned long current{std::strtoul(file_util::contents(m_frate).c_str(), nullptr, 10)};
-        unsigned long voltage{std::strtoul(file_util::contents(m_fvoltage).c_str(), nullptr, 10)};
-
-        consumption = ((voltage / 1000.0) * (current / 1000.0)) / 1e6;
-      } else {
-        // if it was power, just use as is
-        unsigned long power{std::strtoul(file_util::contents(m_frate).c_str(), nullptr, 10)};
-
-        consumption = power / 1e6;
+    m_consumption_reader = make_unique<consumption_reader>([this, from_current]() -> string {
+      if (m_frate.empty() || (from_current && m_fvoltage.empty())) {
+        return "";
       }
-
-      // convert to string with 2 decimmal places
-      string rtn(16, '\0'); // 16 should be plenty big. Cant see it needing more than 6/7..
-      auto written = std::snprintf(&rtn[0], rtn.size(), "%.2f", consumption);
-      rtn.resize(written);
-
-      return rtn;
+      auto rate = battery_util::parse_sysfs_value(file_util::contents(m_frate));
+      std::optional<long long> voltage{0};
+      if (from_current) {
+        voltage = battery_util::parse_sysfs_value(file_util::contents(m_fvoltage));
+      }
+      if (!rate || !voltage) {
+        return "";
+      }
+      return battery_util::format_watts(battery_util::consumption_watts(*rate, *voltage, from_current));
     });
 
     // Load state and capacity level
@@ -348,7 +392,11 @@ namespace modules {
       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, nullptr
     };
 
-    chrono::seconds sec{read(*m_rate_reader)};
+    auto seconds = read(*m_rate_reader);
+    if (!seconds) {
+      return "";
+    }
+    chrono::seconds sec{*seconds};
     if (sec.count() > 0) {
       t.tm_hour = chrono::duration_cast<chrono::hours>(sec).count();
       sec -= chrono::seconds{3600 * t.tm_hour};
