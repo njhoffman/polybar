@@ -1,7 +1,7 @@
 #
 # Build configuration
 #
-cmake_minimum_required(VERSION 3.5.0 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.5.0...3.28 FATAL_ERROR)
 project(polybar CXX)
 
 # Extract version information from version.txt. The first line that looks like

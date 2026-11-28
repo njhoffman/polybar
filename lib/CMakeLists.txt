@@ -2,6 +2,14 @@
 # Configure libs
 #
 
+# The submodules still declare cmake_minimum_required(VERSION 3.5.0), which
+# CMake 3.31+ warns about and a future CMake will refuse. Raise their policy
+# version here (this directory's scope only) instead of patching them; CMake
+# before 4.0 ignores the variable. A value given on the command line wins.
+if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM)
+  set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
+endif()
+
 # Library: xpp {{{
 
 set(XCB_PROTOS xproto)

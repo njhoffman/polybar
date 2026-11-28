@@ -17,9 +17,9 @@ Reviewed: 2026-11-27
 
 ## 2. Build and CI
 
-- [ ] **CMake 4 refuses `cmake_minimum_required(VERSION 3.5.0)`.** (p1) [bug] CMake 4 dropped compatibility with < 3.5 and warns on < 3.10 (upstream #3251).
-    Files: `CMakeLists.txt:4`, `tests/CMakeLists.txt.in:1`, submodules `lib/xpp`, `lib/i3ipcpp`. Raise to `3.5...3.28` range syntax, and patch or set `CMAKE_POLICY_VERSION_MINIMUM` for the submodules.
-- [ ] **Use `target_link_options`.** (p3) [refactor] `cmake/cxx.cmake:107` works around CMake < 3.13; drop the workaround once the minimum is raised.
+- [x] **CMake 4 deprecation warnings from `cmake_minimum_required(VERSION 3.5.0)`.** (p2) [bug] CMake 4 refuses only < 3.5; 3.5 warns that < 3.10 support will go (upstream #3251, no upstream fix yet). Done in 3.7.2-nh.3.
+    Our files use `3.5.0...3.28`; the submodules get `CMAKE_POLICY_VERSION_MINIMUM 3.10` from `lib/CMakeLists.txt` instead of a patch; the CMP0175 warnings are fixed with an explicit `POST_BUILD`. Configure is warning-free on CMake 4.2.3 and 3.22.6, and compile commands are unchanged.
+- [ ] **Use `target_link_options`.** (p3) [refactor] `cmake/cxx.cmake:107` works around CMake < 3.13; drop the workaround once the minimum is raised to 3.13 (the 3.28 in the range is a policy maximum, not the minimum).
 - [ ] **CI runs on ubuntu-22.04 only.** (p2) [chore] `.github/workflows/ci.yml`. Add a newer runner (24.04) or a GCC 15 / clang container job so the cstdint-class breakages are caught before distros hit them.
 - [ ] **Release workflow takes inputs unsafely.** (p2) [chore] Upstream PR #3252 moves workflow_dispatch inputs into `env` to avoid script injection in `.github/workflows/release.yml`. Pull it in.
 

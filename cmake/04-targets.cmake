@@ -37,7 +37,7 @@ add_custom_target(
 # Target: codecheck (clang-tidy) {{{
 
 add_custom_target(codecheck)
-add_custom_command(TARGET codecheck
+add_custom_command(TARGET codecheck POST_BUILD
   COMMAND ${PROJECT_SOURCE_DIR}/common/clang-tidy.sh
   ${PROJECT_BINARY_DIR} ${CLANG_SEARCH_PATHS})
 
@@ -45,7 +45,7 @@ add_custom_command(TARGET codecheck
 # Target: codecheck-fix (clang-tidy + clang-format) {{{
 
 add_custom_target(codecheck-fix)
-add_custom_command(TARGET codecheck-fix
+add_custom_command(TARGET codecheck-fix POST_BUILD
   COMMAND ${PROJECT_SOURCE_DIR}/common/clang-tidy.sh
   ${PROJECT_BINARY_DIR} -fix ${CLANG_SEARCH_PATHS})
 
@@ -54,7 +54,7 @@ add_custom_command(TARGET codecheck-fix
 # Target: memcheck (valgrind) {{{
 
 add_custom_target(memcheck)
-add_custom_command(TARGET memcheck
+add_custom_command(TARGET memcheck POST_BUILD
   COMMAND valgrind
   --leak-check=summary
   --suppressions=${PROJECT_SOURCE_DIR}/.valgrind-suppressions
@@ -62,7 +62,7 @@ add_custom_command(TARGET memcheck
   example --config=${PROJECT_SOURCE_DIR}/doc/config)
 
 add_custom_target(memcheck-full)
-add_custom_command(TARGET memcheck-full
+add_custom_command(TARGET memcheck-full POST_BUILD
   COMMAND valgrind
   --leak-check=full
   --track-origins=yes
