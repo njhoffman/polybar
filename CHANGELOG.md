@@ -31,6 +31,10 @@ by [@stringlapse](https://github.com/stringlapse).
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
 
+## [3.7.2-nh.9] - 2026-11-28
+### Fixed
+- Module formats: after a label (or ramp, bar, animation) with its own background, foreground, underline or overline, the rest of the format went back to the bar's colors instead of the format's, which left `format-padding` on the right in the bar's background ([`#2814`](https://github.com/polybar/polybar/issues/2814)). A label's underline or overline inside a format that has one now switches back to the format's color instead of turning the line off.
+
 ## [3.7.2-nh.8] - 2026-11-28
 ### Fixed
 - A module whose output switches alignment back to the block it started in (e.g. `%{l}...%{c}...` in `modules-center`) leaked one X pixmap per redraw, so a tailed `custom/script` grew polybar's X memory without bound ([`#3242`](https://github.com/polybar/polybar/issues/3242)).

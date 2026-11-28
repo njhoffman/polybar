@@ -1,4 +1,5 @@
 #include "components/builder.hpp"
+#include "drawtypes/label.hpp"
 
 #include "common/test.hpp"
 
@@ -139,4 +140,53 @@ TEST_F(BuilderTest, colorBlending) {
   b.foreground_close();
 
   EXPECT_EQ("%{F#3400ff00}%{F-}", b.flush());
+}
+
+/*
+ * Base colors (#2814): inside a module, a label that ends its own color returns
+ * to the format's color instead of the bar's.
+ */
+TEST_F(BuilderTest, baseColorsLabelReturnsToFormat) {
+  b.set_base_colors(rgba("#0000ff"), rgba("#ffff00"), rgba{}, rgba{});
+  b.node(std::make_shared<drawtypes::label>("x", rgba("#ffffff"), rgba("#00ffff")));
+  b.node(" after");
+  EXPECT_EQ("%{B#0ff}%{F#fff}x%{B#00f}%{F#ff0} after", b.flush());
+}
+
+TEST_F(BuilderTest, baseColorsOnlyForTheColorsGiven) {
+  b.set_base_colors(rgba("#0000ff"), rgba{}, rgba{}, rgba{});
+  b.background(rgba("#f0f0f0"));
+  b.background_close();
+  b.foreground(rgba("#0f0f0f"));
+  b.foreground_close();
+  EXPECT_EQ("%{B#f0f0f0}%{B#00f}%{F#0f0f0f}%{F-}", b.flush());
+}
+
+TEST_F(BuilderTest, baseColorsSurviveFlush) {
+  b.set_base_colors(rgba("#0000ff"), rgba{}, rgba{}, rgba{});
+  b.flush();
+  b.background(rgba("#f0f0f0"));
+  EXPECT_EQ("%{B#f0f0f0}%{B#00f}", b.flush());
+}
+
+TEST_F(BuilderTest, baseColorsBlendAlphaLikeOpening) {
+  b.set_base_colors(rgba(0x12000000, rgba::type::ALPHA_ONLY), rgba{}, rgba{}, rgba{});
+  b.background(rgba("#f0f0f0"));
+  EXPECT_EQ("%{B#f0f0f0}%{B#12ff0000}", b.flush());
+}
+
+TEST_F(BuilderTest, baseUnderlineStaysOn) {
+  b.set_base_colors(rgba{}, rgba{}, rgba("#0d0d0d"), rgba("#0e0e0e"));
+  b.underline(rgba("#ff0000"));
+  b.underline_close();
+  b.overline(rgba("#00ff00"));
+  b.overline_close();
+  // the line switches back to the format's color instead of turning off
+  // (the last two come from flush closing the color tags, overline first)
+  EXPECT_EQ("%{u#f00}%{+u}%{u#0d0d0d}%{o#0f0}%{+o}%{o#0e0e0e}%{o#0e0e0e}%{u#0d0d0d}", b.flush());
+}
+
+TEST_F(BuilderTest, noBaseColorsResetToBar) {
+  b.node(std::make_shared<drawtypes::label>("x", rgba{}, rgba("#00ffff")));
+  EXPECT_EQ("%{B#0ff}x%{B-}", b.flush());
 }

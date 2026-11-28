@@ -201,6 +201,8 @@ namespace modules {
      * Builder for building individual tags isolated, so that we can
      */
     builder tag_builder(m_bar);
+    // labels that end their own color return to the format's, not the bar's (#2814)
+    tag_builder.set_base_colors(format->bg, format->fg, format->ul, format->ol);
 
     // Whether any tags have been processed yet
     bool has_tags = false;

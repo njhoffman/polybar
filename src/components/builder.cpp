@@ -36,6 +36,21 @@ void builder::reset() {
 }
 
 /**
+ * Make closing tags return to these colors instead of the bar's.
+ *
+ * A module's format can have its own colors, but a label inside it that sets
+ * its own color closes it with e.g. %{B-}, which goes back to the bar's color
+ * for the rest of the format (#2814). Colors without a value keep the reset.
+ * The base colors stay set across reset() and flush().
+ */
+void builder::set_base_colors(rgba bg, rgba fg, const rgba& ul, const rgba& ol) {
+  m_base_bg = bg.has_color() ? color_util::simplify_hex(bg.try_apply_alpha_to(m_bar.background)) : "";
+  m_base_fg = fg.has_color() ? color_util::simplify_hex(fg.try_apply_alpha_to(m_bar.foreground)) : "";
+  m_base_ul = ul.has_color() ? color_util::simplify_hex(ul) : "";
+  m_base_ol = ol.has_color() ? color_util::simplify_hex(ol) : "";
+}
+
+/**
  * Flush contents of the builder and return built string
  *
  * This will also close any unclosed tags
@@ -444,19 +459,19 @@ void builder::tag_close(syntaxtag tag) {
       append("%{A}");
       break;
     case syntaxtag::F:
-      append("%{F-}");
+      append("%{F" + (m_base_fg.empty() ? "-" : m_base_fg) + "}");
       break;
     case syntaxtag::B:
-      append("%{B-}");
+      append("%{B" + (m_base_bg.empty() ? "-" : m_base_bg) + "}");
       break;
     case syntaxtag::T:
       append("%{T-}");
       break;
     case syntaxtag::u:
-      append("%{u-}");
+      append("%{u" + (m_base_ul.empty() ? "-" : m_base_ul) + "}");
       break;
     case syntaxtag::o:
-      append("%{o-}");
+      append("%{o" + (m_base_ol.empty() ? "-" : m_base_ol) + "}");
       break;
     default:
       throw runtime_error("Cannot close syntaxtag: " + to_string(to_integral(tag)));
@@ -472,12 +487,13 @@ void builder::tag_close(attribute attr) {
     return;
   }
 
+  // With a base color the line stays on and returns to that color
   switch (attr) {
     case attribute::UNDERLINE:
-      append("%{-u}");
+      append(m_base_ul.empty() ? "%{-u}" : "%{u" + m_base_ul + "}");
       break;
     case attribute::OVERLINE:
-      append("%{-o}");
+      append(m_base_ol.empty() ? "%{-o}" : "%{o" + m_base_ol + "}");
       break;
     default:
       throw runtime_error("Invalid attribute: " + to_string(to_integral(attr)));

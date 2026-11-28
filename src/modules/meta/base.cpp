@@ -59,6 +59,20 @@ namespace modules {
     builder->node(suffix);
 
     if (padding) {
+      // the suffix (a label) may have reset a color to the bar's: the padding
+      // belongs to the format, so give it the format's colors again (#2814)
+      if (bg.has_color()) {
+        builder->background(bg);
+      }
+      if (fg.has_color()) {
+        builder->foreground(fg);
+      }
+      if (ul.has_color()) {
+        builder->underline(ul);
+      }
+      if (ol.has_color()) {
+        builder->overline(ol);
+      }
       builder->spacing(padding);
     }
     if (font > 0) {

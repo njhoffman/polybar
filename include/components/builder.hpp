@@ -22,6 +22,7 @@ class builder {
 
   void reset();
   string flush();
+  void set_base_colors(rgba bg, rgba fg, const rgba& ul, const rgba& ol);
   void node(const string& str);
   void node(const string& str, int font_index);
   void node(const label_t& label);
@@ -64,6 +65,16 @@ class builder {
 
   map<tags::syntaxtag, int> m_tags{};
   std::unordered_set<tags::attribute> m_attrs{};
+
+  /*
+   * Colors a closing tag returns to instead of the bar's (hex, empty for none).
+   * Set while a module's tags are built, so that a label ending its own color
+   * returns to the format's; kept across reset().
+   */
+  string m_base_bg{};
+  string m_base_fg{};
+  string m_base_ul{};
+  string m_base_ol{};
 };
 
 POLYBAR_NS_END

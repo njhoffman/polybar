@@ -71,6 +71,7 @@ add_unit_test(tags/parser)
 add_unit_test(tags/dispatch)
 add_unit_test(tags/action_context)
 add_unit_test(modules/battery)
+add_unit_test(modules/format)
 add_unit_test(modules/fs)
 
 # Run make check to build and run all unit tests
