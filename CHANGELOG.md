@@ -31,6 +31,13 @@ by [@stringlapse](https://github.com/stringlapse).
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
 
+## [3.7.2-nh.18] - 2026-11-28
+### Fixed
+- `internal/pulseaudio`: restarting the sound server (`systemctl --user restart pipewire-pulse`, `pulseaudio -k`) no longer crashes the bar on the next scroll or click, and the module reconnects on its own: first attempt at once, then backing off from 0.5 s to every 10 s until the server is back. While disconnected it shows `format-muted` with the last known volume and ignores clicks and scrolls (upstream [`#3240`](https://github.com/polybar/polybar/issues/3240), [`#1580`](https://github.com/polybar/polybar/issues/1580), [`#1808`](https://github.com/polybar/polybar/issues/1808)). Operations that did not complete no longer hang the module, a failed volume or mute change no longer leaves the mainloop locked, and reading the volume no longer races with a scroll.
+
+### Added
+- `tests/x11/pulseaudio_reconnect.sh`: restarts and stops the real sound server under a test bar (audio drops briefly; the volume is put back).
+
 ## [3.7.2-nh.17] - 2026-11-28
 ### Added
 - The `%{%}` tag: a literal `%{`, for text that must not be parsed as tags. Scripts that print outside text can use it too (see `doc/user/actions.rst`).

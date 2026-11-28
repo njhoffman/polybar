@@ -70,7 +70,7 @@ namespace modules {
   }
 
   bool pulseaudio_module::update() {
-    // Consume pending events
+    // Consume pending events, or try to reconnect after the server went away
     m_pulseaudio->process_events();
 
     // Get volume and mute state
@@ -82,7 +82,8 @@ namespace modules {
       if (m_pulseaudio) {
         m_volume = m_volume * m_pulseaudio->get_volume() / 100.0f;
         m_decibels = m_pulseaudio->get_decibels();
-        m_muted = m_muted || m_pulseaudio->is_muted();
+        // while disconnected: the muted format, with the last known volume
+        m_muted = m_muted || m_pulseaudio->is_muted() || !m_pulseaudio->is_connected();
       }
     } catch (const pulseaudio_error& err) {
       m_log.err("%s: Failed to query pulseaudio sink (%s)", name(), err.what());
@@ -157,21 +158,33 @@ namespace modules {
   }
 
   void pulseaudio_module::action_inc() {
-    if (m_unmute_on_scroll) {
-      m_pulseaudio->set_mute(false);
+    try {
+      if (m_unmute_on_scroll) {
+        m_pulseaudio->set_mute(false);
+      }
+      m_pulseaudio->inc_volume(m_interval);
+    } catch (const pulseaudio_error& err) {
+      m_log.err("%s: %s", name(), err.what());
     }
-    m_pulseaudio->inc_volume(m_interval);
   }
 
   void pulseaudio_module::action_dec() {
-    if (m_unmute_on_scroll) {
-      m_pulseaudio->set_mute(false);
+    try {
+      if (m_unmute_on_scroll) {
+        m_pulseaudio->set_mute(false);
+      }
+      m_pulseaudio->inc_volume(-m_interval);
+    } catch (const pulseaudio_error& err) {
+      m_log.err("%s: %s", name(), err.what());
     }
-    m_pulseaudio->inc_volume(-m_interval);
   }
 
   void pulseaudio_module::action_toggle() {
-    m_pulseaudio->toggle_mute();
+    try {
+      m_pulseaudio->toggle_mute();
+    } catch (const pulseaudio_error& err) {
+      m_log.err("%s: %s", name(), err.what());
+    }
   }
 } // namespace modules
 

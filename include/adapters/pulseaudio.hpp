@@ -3,6 +3,8 @@
 #include <pulse/pulseaudio.h>
 
 #include <atomic>
+#include <chrono>
+#include <mutex>
 #include <queue>
 
 #include "common.hpp"
@@ -35,8 +37,13 @@ class pulseaudio {
 
   const string& get_name();
 
+  /*
+   * True when there are events to process, or when the connection to the sound
+   * server was lost and the next reconnect attempt is due.
+   */
   bool wait();
   int process_events();
+  bool is_connected() const;
 
   int get_volume();
   double get_decibels();
@@ -47,7 +54,7 @@ class pulseaudio {
   bool is_muted();
 
  private:
-  void update_volume(pa_operation* o);
+  bool update_volume();
   static void check_mute_callback(pa_context* context, const pa_sink_info* info, int eol, void* userdata);
   static void get_sink_volume_callback(pa_context* context, const pa_sink_info* info, int is_last, void* userdata);
   static void subscribe_callback(pa_context* context, pa_subscription_event_type_t t, uint32_t idx, void* userdata);
@@ -55,7 +62,12 @@ class pulseaudio {
   static void sink_info_callback(pa_context* context, const pa_sink_info* info, int eol, void* userdata);
   static void context_state_callback(pa_context* context, void* userdata);
 
-  inline void wait_loop(pa_operation* op, pa_threaded_mainloop* loop);
+  void connect();
+  void disconnect();
+  void reconnect();
+  void lost_connection(const char* what);
+  bool wait_loop(pa_operation* op);
+  void set_sink_volume(const char* what);
 
   const logger& m_log;
 
@@ -75,6 +87,23 @@ class pulseaudio {
   pa_threaded_mainloop* m_mainloop{nullptr};
 
   queue m_events;
+
+  /*
+   * Serializes the public operations (actions run on the controller thread,
+   * updates on the module thread) against replacing the context on reconnect.
+   */
+  mutable std::recursive_mutex m_mutex;
+
+  /*
+   * Cleared by context_state_callback when the server goes away; while false,
+   * wait() schedules reconnect attempts and the volume and mute calls do nothing.
+   */
+  std::atomic_bool m_connected{false};
+  std::chrono::steady_clock::time_point m_next_attempt{};
+  std::chrono::milliseconds m_backoff{RECONNECT_MIN};
+  bool m_reported_ignored{false};
+  static constexpr std::chrono::milliseconds RECONNECT_MIN{500};
+  static constexpr std::chrono::milliseconds RECONNECT_MAX{10000};
 
   // specified sink name
   string spec_s_name;
