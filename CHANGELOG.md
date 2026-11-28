@@ -30,6 +30,19 @@ by [@stringlapse](https://github.com/stringlapse).
   ([`#3122`](https://github.com/polybar/polybar/issues/3122),
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
+- `internal/tray`: Icons that changed their XEmbed state while docking could stay hidden; the tray now subscribes to a client's property changes before reading its `_XEMBED_INFO`
+  ([`#3258`](https://github.com/polybar/polybar/pull/3258)).
+- `internal/tray`: A use after free (crash) when the wallpaper changed after the last tray icon with a transparent background was gone
+  ([`#3255`](https://github.com/polybar/polybar/pull/3255)).
+- `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
+  ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
+
+## [3.7.2-nh.22] - 2026-11-28
+### Fixed
+- Pulled in the open upstream tray fixes #3258, #3255 and #3253 (cherry-picked, authors kept; see [Unreleased]).
+
+### Added
+- `tests/x11/tray_clients.sh`: Gtk status icons and a bare XEmbed client that unmaps itself on a transparent bar, then a wallpaper change with no icons left. On nh.21 the self-unmapped client stays hidden; the crash of #3255 did not reproduce here, even under AddressSanitizer, although the trace shows the patched path being taken. `xprops.py wallpaper` sets a root pixmap.
 
 ## [3.7.2-nh.21] - 2026-11-28
 ### Fixed

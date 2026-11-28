@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""xprops.py supported | active WIN | mask WIN | pixmaps WIN | bar | window TITLE"""
+"""xprops.py supported | active WIN | mask WIN | pixmaps WIN | bar | window TITLE | wallpaper"""
 import sys
 import time
 from Xlib import X, Xatom, display
@@ -28,6 +28,15 @@ elif cmd == "bar":
         if cls and "polybar" in cls:
             print(hex(w.id))
             break
+elif cmd == "wallpaper":
+    # a new root pixmap, announced the way wallpaper setters do (feh, nitrogen)
+    sw, sh = d.screen().width_in_pixels, d.screen().height_in_pixels
+    pm = root.create_pixmap(sw, sh, d.screen().root_depth)
+    gc = root.create_gc(foreground=d.screen().black_pixel)
+    pm.fill_rectangle(gc, 0, 0, sw, sh)
+    for name in ("_XROOTPMAP_ID", "ESETROOT_PMAP_ID"):
+        root.change_property(d.intern_atom(name), Xatom.PIXMAP, 32, [pm.id])
+    d.set_close_down_mode(X.RetainPermanent)
 elif cmd == "window":
     # map a window titled TITLE (_NET_WM_NAME and WM_NAME), print its id, keep it until killed
     w = root.create_window(500, 300, 100, 100, 0, d.screen().root_depth, X.InputOutput, X.CopyFromParent)
