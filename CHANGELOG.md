@@ -31,6 +31,10 @@ by [@stringlapse](https://github.com/stringlapse).
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
 
+## [3.7.2-nh.16] - 2026-11-28
+### Changed
+- TODO.md: new items from a pass over upstream's open issues and PRs, ranked by what the local config uses: window titles parsed as format tags (#1701), pulseaudio crashing when pipewire restarts (#3240, #1580), i3 freezes, self-referencing config values (#783), the module update/build race (#1732), and smaller network, date, truncation, reload and font items.
+
 ## [3.7.2-nh.15] - 2026-11-28
 ### Fixed
 - Benchmarks: results waiting to be committed in `bench/results/` no longer mark a run as `-dev` (modified code).

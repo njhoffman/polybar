@@ -2,7 +2,9 @@
 
 Work list for the njhoffman/polybar fork (upstream: polybar/polybar). Built from a
 survey of the source, the upstream `hotfix/3.7.3` branch, and the upstream tracker
-(161 open issues, 62 labeled bug; 43 open PRs) as of the review date.
+(161 open issues, 62 labeled bug; 74 open PRs) as of the review date. Priorities favour
+what the local config (`~/.config/polybar`: i3, xwindow, pulseaudio, network, date, cpu,
+memory, 14 custom/script modules, bars run with `-r`, narrow bars via `inherit`) uses.
 
 Reviewed: 2026-11-27
 
@@ -48,6 +50,27 @@ Work continues on minerva (`~/ghq/github.com/njhoffman/polybar`); see `CLAUDE.md
     Trade-off: windows that were once active keep PropertyChange selected, so polybar receives (and ignores) their later property events. Not measured; the e2e benchmarks have no WM.
 - [ ] **Pull the open tray fixes.** (p1) [bug] Upstream PRs #3258 (icons visible while docking), #3255 (crash on wallpaper change after all icons gone), #3253 (remap clients that unmap themselves).
     Together they target the long-running tray issues #2933, #3044, #3082, #3232. Review and test on this machine before merging.
+- [ ] **Seam before powerline glyphs.** (p3) [bug] Upstream #2865: a one-pixel vertical line left of powerline and box-drawing glyphs in Nerd Fonts, from anti-aliasing at the glyph edge. The powerline bars are built from these glyphs.
+    Try the config side first: `:antialias=false` (or `hintstyle`) in the fontconfig pattern of `font-0`/`font-1`. If that is not enough, a per-font option to snap glyph x to whole pixels in `include/cairo/font.hpp`.
+- [ ] **network: disconnected and renamed interfaces.** (p3) [bug] Upstream #2805 (ramp-signal not updated on disconnect), #739 (long ESSID), #1945; open PRs #2038, #1515 and #2980 (ephemeral interfaces) overlap. The config has two `internal/network` modules.
+    Pick one approach (#2980 is the most recent) rather than merging all three.
+- [ ] **Format tags count towards truncation.** (p3) [bug] Upstream #531: `label::replace_token` (`src/drawtypes/label.cpp:85`) measures `maxlen` with `string_util::char_len` over the replacement, tags included, so a token holding `%{F...}` is cut early or mid-tag. PR #1673 (custom ellipsis) touches the same code.
+- [ ] **date with `interval = 60` drifts.** (p3) [bug] Upstream #3192: the minute changes up to a minute late although #2123 was meant to align updates. Not hit here today: the local `interval = 60` modules are custom/script (weather, power-menu), not date. Reproduce with a seconds-free format before touching `src/modules/date.cpp`.
+- [ ] **Clicks stop working after a reload.** (p3) [bug] Upstream #3007 (needs confirmation): action areas stop responding after `-r` or `screenchange-reload`. The bars here run with `-r` and are relaunched by `bin/output-watch.sh`; watch for it, then reproduce.
+- [ ] **Upstream PR #2898 against nh.9.** (p3) [chore] "reapply colors for padding after suffix" edits `src/modules/meta/base.cpp`, the same `decorate()` path that 3.7.2-nh.9 fixed. Confirm nh.9 covers its case and note it on the fork so the PR is not cherry-picked on top.
+
+## 4. Crashes, freezes and untrusted text
+
+- [ ] **Window titles are parsed as format tags.** (p1) [bug] Upstream #1701 (confirmed in code, not yet on Xvfb). `src/modules/xwindow.cpp:137` puts `%title%`, `%instance%` and `%class%` into the label unescaped, and the tag parser has no escape syntax (`src/tags/parser.cpp:68`).
+    A title containing `%{A1:cmd:}text%{A}` (a web page, a remote shell setting the terminal title) becomes a clickable area that runs `cmd` through the shell; a malformed tag freezes the bar (the reporter's case). The config has an `internal/xwindow` module.
+    Fix: add an escape for literal `%{` to the parser and escape tokens that carry outside text (xwindow, mpd metadata, network ESSID) in one helper; test in `tests/unit_tests/tags/parser.cpp` and an Xvfb check that sets a hostile `_NET_WM_NAME`. Same risk on the config side: `scripts/now-playing.sh` and `weather.sh` print third-party text into `custom/script` output.
+- [ ] **pulseaudio crashes when the sound server restarts.** (p1) [bug] Upstream #3240 (segfault in `pa_operation_get_state` after `systemctl --user restart pipewire.service`), #1580 (crash on click after `pulseaudio -k`), #1808. This machine runs `pipewire-pulse`, and the config has an `internal/pulseaudio` module.
+    Upstream PR #1590 (conflicting, 2023) only throws on the NULL operations; polybar still never reconnects. Fix in `src/adapters/pulseaudio.cpp`: check every `pa_operation*` for NULL, watch the context state and reconnect on `PA_CONTEXT_FAILED`/`TERMINATED`. Check by restarting `pipewire-pulse` under a running bar.
+- [ ] **Freezes on i3.** (p2) [bug] Upstream #3017 (freeze with `--reload` and some script modules), #2730 (i3 "Failed to reconnect socket", 18 comments), #435 (freeze at program startup). All needs-confirmation; the bars here use i3, `-r` and 14 script modules.
+    First step: a reproduction on Xvfb with i3 (`i3 -c` on the Xvfb display) and a stack dump (`gdb -p`, `thread apply all bt`) when it hangs.
+- [ ] **Self-referencing config values crash.** (p2) [bug] Upstream #783: `background = ${bar/top.background}` inside `[bar/top]` recurses until the stack overflows. Related: #412 (nested `inherit`, used by the narrow bars here), draft PR #784 (circular dependencies), PR #1938 (recursive dereferencing).
+    Fix with cycle detection in the dereference path of `src/components/config.cpp` (a set of keys being resolved), raising a config error that names the cycle. Goes with "Config parser does not validate references" in section 6.
+- [ ] **Module update/build race.** (p2) [bug] Upstream #1732 lists concurrency bugs between a module's update thread and the build in the controller; PR #1790 merges the update and build mutexes (2022, unreviewed). Review it against `include/modules/meta/base.inl` before any of the crash items above, since some reported crashes may be this.
 
 ## 5. Upstream features worth carrying
 
@@ -64,6 +87,7 @@ Work continues on minerva (`~/ghq/github.com/njhoffman/polybar`); see `CLAUDE.md
 
 - [ ] **No tests for module parsing logic.** (p2) [test] `tests/unit_tests/modules/` exists since 3.7.2-nh.4 with the fs mountinfo parser and battery math. Extract the parsing into testable functions as part of the fs and battery fixes above.
 - [ ] **Config tests.** (p3) [test] Upstream PR #2976 adds config tests; consider pulling it.
+- [ ] **X11 checks are outside ctest.** (p3) [test] `tests/x11/*.sh` run only by hand. Register them in ctest under a label (`x11`) that skips when `Xvfb`/`xdotool` are missing, so `ctest -L x11` runs them and the default run stays headless.
 
 ## 8. Benchmarking
 
