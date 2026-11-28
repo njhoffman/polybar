@@ -31,6 +31,10 @@ by [@stringlapse](https://github.com/stringlapse).
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
 
+## [3.7.2-nh.13] - 2026-11-28
+### Fixed
+- `CLAUDE.md`: build directories moved under `build/` (`build/tests`, `build/release`), the only git-ignored build path; the commands were run as written on minerva.
+
 ## [3.7.2-nh.12] - 2026-11-28
 ### Added
 - `CLAUDE.md`: working notes for continuing the fork on another machine (where to work, build and test commands, X11 checks and their pitfalls, versioning and tag rules).

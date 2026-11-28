@@ -35,14 +35,15 @@ item); history: `CHANGELOG.md` (fork releases sit between upstream's
 ## Build and test
 
 ```sh
+# build dirs go under build/ (the only ignored one)
 # unit tests (googletest v1.18.0, needs CMake 3.16+)
-cmake -S . -B build-tests -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON -DBUILD_DOC=OFF
-cmake --build build-tests -j"$(nproc)" --target all_unit_tests
-ctest --test-dir build-tests --output-on-failure
+cmake -S . -B build/tests -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON -DBUILD_DOC=OFF
+cmake --build build/tests -j"$(nproc)" --target all_unit_tests
+ctest --test-dir build/tests --output-on-failure
 
 # release build with microbenchmarks
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_BENCHMARKS=ON -DBUILD_DOC=OFF
-cmake --build build -j"$(nproc)" --target all_benchmarks polybar polybar-msg
+cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release -DBUILD_BENCHMARKS=ON -DBUILD_DOC=OFF
+cmake --build build/release -j"$(nproc)" --target all_benchmarks polybar polybar-msg
 
 python3 -m unittest bench/test_bench.py   # benchmark harness tests
 ```
@@ -69,7 +70,7 @@ fail. Pitfalls found the hard way:
 
 ### Benchmarks
 
-`bench/run.py --build build` waits for load <= 0.25/core, runs the
+`bench/run.py --build build/release` waits for load <= 0.25/core, runs the
 microbenchmarks plus Xvfb end-to-end configs and appends to
 `bench/results/<host>.jsonl` (committed); `bench/compare.py --host minerva`
 diffs two revisions. From charon, `bench/remote.sh minerva [--build-only]` copies
