@@ -1,0 +1,85 @@
+# njhoffman/polybar
+
+Fork of polybar/polybar. Work list: `TODO.md` (priorities, categories, notes per
+item); history: `CHANGELOG.md` (fork releases sit between upstream's
+`[Unreleased]` and `[3.7.2]`).
+
+## Where to work
+
+- minerva (desktop, 12 cores): `~/ghq/github.com/njhoffman/polybar`. Quiet enough
+  to build and benchmark locally. `~/git/polybar` there is an old *upstream*
+  clone, not this fork.
+- charon (laptop, 8 cores): `~/ghq/github.com/polybar/polybar` (`~/git/polybar`
+  links to it). Usually loaded by other sessions; build there only at `nice 19`
+  and never benchmark there. It has an uncommitted local edit in `lib/xpp`
+  (see TODO.md) that exists only on charon.
+- Neither machine has passwordless sudo: ask the user to run apt or mounts.
+
+## Versioning and releases
+
+- Fork releases are annotated tags `v<upstream>-nh.<n>` (`v3.7.2-nh.11`, ...);
+  `version.txt` stays upstream's. `n` restarts at 1 when a new upstream release
+  is merged. Every finished change gets the next `n`, a `## [3.7.2-nh.N] - date`
+  CHANGELOG section and its TODO items ticked.
+- Upstream's own changelog entries (cherry-picked PRs, upstream fixes) go in
+  upstream's `[Unreleased]` section; the fork section says what changed for us.
+- Never push upstream's tags to origin. `push.followTags` is on in the user's
+  git config, so `git push origin master` already sends reachable annotated
+  tags; check `git ls-remote --tags origin` afterwards. Fetch upstream with
+  `--no-tags` (e.g. `git fetch upstream pull/NNNN/head:pr-NNNN --no-tags`).
+- After a push the user asked for: `gh release create vX --verify-tag --title
+  "polybar X" --notes-file <that CHANGELOG section>` for each new tag.
+- GitHub Actions has never run on the fork (probably needs enabling once in the
+  Actions tab); CI changes cannot be checked by pushing yet.
+
+## Build and test
+
+```sh
+# unit tests (googletest v1.18.0, needs CMake 3.16+)
+cmake -S . -B build-tests -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON -DBUILD_DOC=OFF
+cmake --build build-tests -j"$(nproc)" --target all_unit_tests
+ctest --test-dir build-tests --output-on-failure
+
+# release build with microbenchmarks
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_BENCHMARKS=ON -DBUILD_DOC=OFF
+cmake --build build -j"$(nproc)" --target all_benchmarks polybar polybar-msg
+
+python3 -m unittest bench/test_bench.py   # benchmark harness tests
+```
+
+Install the user's own build with the shell recipe (`~/.shell`):
+`RECIPE_YES=1 recipe install polybar` builds the fork's master into `~/.local`.
+
+### X11 checks (Xvfb, not in ctest)
+
+`tests/x11/xwindow_event_mask.sh POLYBAR` and
+`tests/x11/script_pixmap_leak.sh POLYBAR [SECONDS]` run a bar on Xvfb and print
+`ok` or `FAIL`; `tests/x11/xprops.py` sets EWMH root properties and reads event
+masks and pixmap counts (X-Resource). They need Xvfb, xdotool, xterm and
+python3-xlib (all on minerva). Run them against an old binary first to see them
+fail. Pitfalls found the hard way:
+
+- Start Xvfb with `-noreset`, or it wipes root properties when the last client
+  disconnects.
+- `xprop -set` on a fresh Xvfb silently does nothing for atoms nobody interned;
+  use `xprops.py`.
+- `xwininfo -id ""` waits for a mouse click; guard every window-id lookup.
+- `pkill -f PATTERN` over ssh matches the remote shell's own command line.
+- Unprivileged user namespaces are blocked, so `unshare -rm` mounts do not work.
+
+### Benchmarks
+
+`bench/run.py --build build` waits for load <= 0.25/core, runs the
+microbenchmarks plus Xvfb end-to-end configs and appends to
+`bench/results/<host>.jsonl` (committed); `bench/compare.py --host minerva`
+diffs two revisions. From charon, `bench/remote.sh minerva [--build-only]` copies
+the working tree to minerva and does the same there. Baseline: v3.7.2-nh.2.
+
+## Conventions learned so far
+
+- Prefer pure, unit-tested helpers next to the module (`modules::cpu_util`,
+  `battery_util`, `parse_mountinfo_line`) over testing through sysfs or X.
+- Review upstream PRs before taking them; several had wrong premises or new
+  bugs (#3202, #3222). Cherry-pick clean ones (`git cherry-pick`, author kept)
+  rather than retyping them.
+- Do not reformat files you touch; upstream merges must stay cheap.

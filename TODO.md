@@ -6,6 +6,8 @@ survey of the source, the upstream `hotfix/3.7.3` branch, and the upstream track
 
 Reviewed: 2026-11-27
 
+Work continues on minerva (`~/ghq/github.com/njhoffman/polybar`); see `CLAUDE.md` for build, test and release notes.
+
 ## 1. Release and versioning
 
 - [x] **Decide how the fork versions itself.** (p1) [chore] Decided: fork releases are annotated tags `v<upstream>-nh.<n>` (first: `v3.7.2-nh.1`); `version.txt` stays upstream's.

@@ -31,6 +31,10 @@ by [@stringlapse](https://github.com/stringlapse).
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
 
+## [3.7.2-nh.12] - 2026-11-28
+### Added
+- `CLAUDE.md`: working notes for continuing the fork on another machine (where to work, build and test commands, X11 checks and their pitfalls, versioning and tag rules).
+
 ## [3.7.2-nh.11] - 2026-11-28
 ### Build
 - Unit tests use googletest v1.18.0 instead of its moving `main` branch (shallow clone), so test builds are reproducible. Building the tests needs CMake 3.16 or newer.
