@@ -31,6 +31,13 @@ by [@stringlapse](https://github.com/stringlapse).
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
 
+## [3.7.2-nh.10] - 2026-11-28
+### Changed
+- `internal/cpu`: Load is counted like htop: time waiting on I/O counts as idle, and interrupt (irq, softirq) and steal time as busy. Before, I/O wait and interrupts were left out entirely, which overstated the load on systems with a lot of I/O wait (upstream PR [`#3202`](https://github.com/polybar/polybar/pull/3202)).
+
+### Fixed
+- `internal/cpu`: A `/proc/stat` line with fewer fields was read past its end, and a malformed one threw an uncaught exception.
+
 ## [3.7.2-nh.9] - 2026-11-28
 ### Fixed
 - Module formats: after a label (or ramp, bar, animation) with its own background, foreground, underline or overline, the rest of the format went back to the bar's colors instead of the format's, which left `format-padding` on the right in the bar's background ([`#2814`](https://github.com/polybar/polybar/issues/2814)). A label's underline or overline inside a format that has one now switches back to the format's color instead of turning the line off.

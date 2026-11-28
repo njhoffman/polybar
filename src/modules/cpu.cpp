@@ -1,5 +1,7 @@
 #include "modules/cpu.hpp"
 
+#include <cerrno>
+#include <cstdlib>
 #include <fstream>
 #include <istream>
 
@@ -8,11 +10,49 @@
 #include "drawtypes/ramp.hpp"
 #include "modules/meta/base.inl"
 #include "utils/math.hpp"
+#include "utils/string.hpp"
 
 POLYBAR_NS
 
 namespace modules {
   template class module<cpu_module>;
+
+  namespace cpu_util {
+    std::optional<cpu_time> parse_stat_line(const string& line) {
+      auto cols = string_util::split(line, ' ');
+      // "cpuN" and at least user, nice, system and idle
+      if (cols.size() < 5 || cols[0].compare(0, 3, "cpu") != 0) {
+        return std::nullopt;
+      }
+      cpu_time t;
+      unsigned long long* order[] = {&t.user, &t.nice, &t.system, &t.idle, &t.iowait, &t.irq, &t.softirq, &t.steal};
+      for (size_t i = 0; i < sizeof(order) / sizeof(order[0]) && i + 1 < cols.size(); ++i) {
+        const string& col = cols[i + 1];
+        if (col.empty() || col.find_first_not_of("0123456789") != string::npos) {
+          return std::nullopt;
+        }
+        errno = 0;
+        *order[i] = std::strtoull(col.c_str(), nullptr, 10);
+        if (errno == ERANGE) {
+          return std::nullopt;
+        }
+      }
+      return t;
+    }
+
+    float load_percentage(const cpu_time& prev, const cpu_time& now) {
+      auto delta = [](unsigned long long before, unsigned long long after) {
+        return after > before ? after - before : 0ULL;
+      };
+      auto busy = delta(prev.user, now.user) + delta(prev.nice, now.nice) + delta(prev.system, now.system) +
+                  delta(prev.irq, now.irq) + delta(prev.softirq, now.softirq) + delta(prev.steal, now.steal);
+      auto idle = delta(prev.idle, now.idle) + delta(prev.iowait, now.iowait);
+      if (busy + idle == 0) {
+        return 0;
+      }
+      return math_util::cap<float>(100.0f * static_cast<float>(busy) / static_cast<float>(busy + idle), 0, 100);
+    }
+  } // namespace cpu_util
 
   cpu_module::cpu_module(const bar_settings& bar, string name_, const config& config)
       : timer_module<cpu_module>(bar, move(name_), config) {
@@ -138,16 +178,13 @@ namespace modules {
           continue;
         }
 
-        auto values = string_util::split(str, ' ');
-
-        m_cputimes.emplace_back(new cpu_time);
-        m_cputimes.back()->user = std::stoull(values[1], nullptr, 10);
-        m_cputimes.back()->nice = std::stoull(values[2], nullptr, 10);
-        m_cputimes.back()->system = std::stoull(values[3], nullptr, 10);
-        m_cputimes.back()->idle = std::stoull(values[4], nullptr, 10);
-        m_cputimes.back()->steal = std::stoull(values[8], nullptr, 10);
-        m_cputimes.back()->total = m_cputimes.back()->user + m_cputimes.back()->nice + m_cputimes.back()->system +
-                                   m_cputimes.back()->idle + m_cputimes.back()->steal;
+        auto parsed = cpu_util::parse_stat_line(str);
+        if (!parsed) {
+          m_log.err("%s: Unexpected line in %s: %s", name(), PATH_CPU_INFO, str);
+          m_cputimes.clear();
+          return false;
+        }
+        m_cputimes.emplace_back(make_unique<cpu_time>(*parsed));
       }
     } catch (const std::ios_base::failure& e) {
       m_log.err("Failed to read CPU values (what: %s)", e.what());
@@ -163,21 +200,7 @@ namespace modules {
       return 0;
     }
 
-    auto& last = m_cputimes[core];
-    auto& prev = m_cputimes_prev[core];
-
-    auto last_idle = last->idle;
-    auto prev_idle = prev->idle;
-
-    auto diff = last->total - prev->total;
-
-    if (diff == 0) {
-      return 0;
-    }
-
-    float percentage = 100.0f * (diff - (last_idle - prev_idle)) / diff;
-
-    return math_util::cap<float>(percentage, 0, 100);
+    return cpu_util::load_percentage(*m_cputimes_prev[core], *m_cputimes[core]);
   }
 }  // namespace modules
 

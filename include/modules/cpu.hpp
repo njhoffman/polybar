@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "modules/meta/timer_module.hpp"
 #include "modules/meta/types.hpp"
 #include "settings.hpp"
@@ -8,14 +10,37 @@ POLYBAR_NS
 
 namespace modules {
   enum class cpu_state { NORMAL = 0, WARN };
+
+  /**
+   * Times from one /proc/stat cpu line (see proc(5)), in clock ticks; fields an
+   * older kernel does not report are 0. guest and guest_nice are already
+   * included in user and nice.
+   */
   struct cpu_time {
-    unsigned long long user;
-    unsigned long long nice;
-    unsigned long long system;
-    unsigned long long idle;
-    unsigned long long steal;
-    unsigned long long total;
+    unsigned long long user{0};
+    unsigned long long nice{0};
+    unsigned long long system{0};
+    unsigned long long idle{0};
+    unsigned long long iowait{0};
+    unsigned long long irq{0};
+    unsigned long long softirq{0};
+    unsigned long long steal{0};
   };
+
+  namespace cpu_util {
+    /**
+     * Parse a /proc/stat "cpu..." line; nullopt if it is not one or a field is
+     * not a number
+     */
+    std::optional<cpu_time> parse_stat_line(const string& line);
+
+    /**
+     * Percentage of the time between two samples the cpu was busy, counted
+     * like htop: iowait is idle; irq, softirq and steal are busy. A counter that
+     * went backwards (iowait can) counts as no change.
+     */
+    float load_percentage(const cpu_time& prev, const cpu_time& now);
+  } // namespace cpu_util
 
   using cpu_time_t = unique_ptr<cpu_time>;
 
