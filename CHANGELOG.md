@@ -31,6 +31,13 @@ by [@stringlapse](https://github.com/stringlapse).
   [`#3248`](https://github.com/polybar/polybar/pull/3248))
   by [@FrancisRussell](https://github.com/FrancisRussell).
 
+## [3.7.2-nh.7] - 2026-11-27
+### Fixed
+- `internal/xwindow`: Once the bar itself had been the active window (window managers that focus the bar on click, e.g. spectrwm), it stopped receiving clicks, because the module overwrote and then cleared the bar window's event mask ([`#3243`](https://github.com/polybar/polybar/issues/3243)); upstream PR [`#3248`](https://github.com/polybar/polybar/pull/3248), see [Unreleased].
+
+### Added
+- `tests/x11/xwindow_event_mask.sh POLYBAR`: Xvfb check that the bar window keeps its event mask across focus changes (not part of ctest).
+
 ## [3.7.2-nh.6] - 2026-11-27
 ### Security
 - Release workflow: the manual tag input and step outputs reach the shell and `github-script` through `env` instead of being pasted into the script, closing a script-injection path; the job declares `contents: write` (upstream PR [`#3252`](https://github.com/polybar/polybar/pull/3252)).

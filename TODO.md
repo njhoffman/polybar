@@ -37,10 +37,8 @@ Reviewed: 2026-11-27
 - [ ] **i3 `format-padding` only applied on the left.** (p3) [bug] Upstream #2814 (confirmed, good first issue); see also #3024.
 - [ ] **Pixmap leak with alignment tags in tailed scripts.** (p2) [bug] Upstream #3242: `%{l}/%{c}/%{r}` in `custom/script` with `tail = true` grows X pixmap memory. Investigate `src/components/renderer.cpp` block pixmap lifecycle.
 - [ ] **cpu counts iowait as busy.** (p3) [bug] Upstream PR #3202, small and self-contained.
-- [ ] **xwindow clobbers other modules' X event masks.** (p2) [bug] Upstream PR #3248; plausibly the cause of #3243 (spectrwm clicks) and #3122 (urgency).
-
-## 4. Tray
-
+- [x] **xwindow clobbers other modules' X event masks.** (p2) [bug] Upstream PR #3248, cherry-picked in 3.7.2-nh.7 (author kept). Verified on Xvfb with `tests/x11/xwindow_event_mask.sh`: in nh.1 the bar window loses every event (ButtonPress included) once it has been the active window, which explains #3243 (spectrwm focuses the bar on click); patched, the mask is kept.
+    Trade-off: windows that were once active keep PropertyChange selected, so polybar receives (and ignores) their later property events. Not measured; the e2e benchmarks have no WM.
 - [ ] **Pull the open tray fixes.** (p1) [bug] Upstream PRs #3258 (icons visible while docking), #3255 (crash on wallpaper change after all icons gone), #3253 (remap clients that unmap themselves).
     Together they target the long-running tray issues #2933, #3044, #3082, #3232. Review and test on this machine before merging.
 
