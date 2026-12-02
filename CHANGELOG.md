@@ -37,6 +37,11 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.30] - 2026-12-02
+### Changed
+- Code: `config::get<const char*>()` no longer compiles; it returned a pointer into a string that was already destroyed (nothing used it).
+- TODO.md: upstream PR [`#2898`](https://github.com/polybar/polybar/pull/2898) (padding colors after the suffix) is covered by 3.7.2-nh.9 and will not be cherry-picked.
+
 ## [3.7.2-nh.29] - 2026-12-02
 ### Fixed
 - `internal/mpd`: its thread changed the player status, and dropped and reopened the connection, while the bar was drawing the module from them (ThreadSanitizer: 5 race reports per run). The status now changes only while the module is not being drawn, and drawing no longer touches the connection.

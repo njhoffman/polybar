@@ -437,11 +437,6 @@ string config::convert(string&& value) const {
 }
 
 template <>
-const char* config::convert(string&& value) const {
-  return value.c_str();
-}
-
-template <>
 char config::convert(string&& value) const {
   return value.c_str()[0];
 }

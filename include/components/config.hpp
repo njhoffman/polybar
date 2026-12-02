@@ -295,4 +295,11 @@ class config {
 #endif
 };
 
+/*
+ * get<const char*>() would return the buffer of a string that is gone when it
+ * returns: deleted, so that a caller fails to compile. Use get<string>().
+ */
+template <>
+const char* config::convert(string&& value) const = delete;
+
 POLYBAR_NS_END
