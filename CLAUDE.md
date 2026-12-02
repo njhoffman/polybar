@@ -51,7 +51,12 @@ python3 -m unittest bench/test_bench.py   # benchmark harness tests
 Install the user's own build with the shell recipe (`~/.shell`):
 `RECIPE_YES=1 recipe install polybar` builds the fork's master into `~/.local`.
 
-### X11 checks (Xvfb, not in ctest)
+### X11 checks (Xvfb)
+
+Configure with `-DBUILD_X11_TESTS=ON` and run `ctest -L x11` (after `make
+all_x11_tests`) for the six that need no special setup. With the option on, a
+plain `ctest` runs them too; `ctest -LE x11` leaves them out. Each script also
+runs by hand:
 
 `tests/x11/xwindow_event_mask.sh POLYBAR` and
 `tests/x11/script_pixmap_leak.sh POLYBAR [SECONDS]`,

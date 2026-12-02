@@ -47,7 +47,15 @@ Xvfb $DISPLAY -noreset -screen 0 800x100x24 >/dev/null 2>&1 & xvfb=$!
 cleanup() { kill "${pb-}" "$xvfb" 2>/dev/null; rm -rf "$d"; }
 trap cleanup EXIT
 sleep 1
-"$bin" -l warning -c "$d/c.ini" t >"$d/log" 2>&1 & pb=$!
+# start the bar with only stdin, stdout and stderr: what this script inherited
+# (ctest passes its log as fd 3) would otherwise reach the probe through it
+(
+  for f in /proc/$BASHPID/fd/*; do
+    f=${f##*/}
+    ((f > 2)) && eval "exec $f>&-"
+  done
+  exec "$bin" -l warning -c "$d/c.ini" t >"$d/log" 2>&1
+) & pb=$!
 for _ in $(seq 30); do [[ -s $d/fds ]] && break; sleep 0.2; done
 sleep 1.5  # a later run, once the network module has its socket
 if [[ ! -s $d/fds ]]; then echo "FAIL: the script never ran"; cat "$d/log"; exit 1; fi

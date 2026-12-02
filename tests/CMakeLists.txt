@@ -84,3 +84,78 @@ add_custom_target(check
   COMMAND GTEST_COLOR=1 ctest --output-on-failure
   DEPENDS all_unit_tests
   )
+
+# X11 checks {{{
+#
+# The scripts in tests/x11 run a real bar on Xvfb and print ok or FAIL. With
+# -DBUILD_X11_TESTS=ON they are registered under the label x11, so that
+# `ctest -L x11` runs them and `ctest -LE x11` leaves them out; a check whose
+# tools are missing is registered but disabled (ctest lists it as Not Run).
+# They run one at a time: each starts its own Xvfb and measures timing. Build
+# polybar and polybar-msg first (`make all_x11_tests`).
+#
+# Left out: pulseaudio_reconnect.sh restarts the user's real sound server, and
+# module_races.sh and mpd_races.sh need a -fsanitize=thread build.
+if(BUILD_X11_TESTS)
+  find_program(X11_TEST_XVFB Xvfb)
+  find_program(X11_TEST_XDOTOOL xdotool)
+  find_program(X11_TEST_PYTHON3 python3)
+  set(X11_TEST_XLIB OFF)
+  set(X11_TEST_GTK OFF)
+  if(X11_TEST_PYTHON3)
+    execute_process(COMMAND ${X11_TEST_PYTHON3} -c "import Xlib" RESULT_VARIABLE result OUTPUT_QUIET ERROR_QUIET)
+    if(result EQUAL 0)
+      set(X11_TEST_XLIB ON)
+    endif()
+    execute_process(COMMAND ${X11_TEST_PYTHON3} -c "import gi; gi.require_version('Gtk', '3.0'); from gi.repository import Gtk"
+      RESULT_VARIABLE result OUTPUT_QUIET ERROR_QUIET)
+    if(result EQUAL 0)
+      set(X11_TEST_GTK ON)
+    endif()
+  endif()
+
+  add_custom_target(all_x11_tests)
+  add_dependencies(all_x11_tests polybar polybar-msg)
+
+  # add_x11_test(SCRIPT NEEDS need... ARGS arg...): needs are xdotool, xlib (python3-xlib), gtk (python3-gi)
+  function(add_x11_test script)
+    cmake_parse_arguments(X "" "" "NEEDS;ARGS" ${ARGN})
+    set(missing "")
+    if(NOT X11_TEST_XVFB OR NOT X11_TEST_PYTHON3)
+      list(APPEND missing Xvfb/python3)
+    endif()
+    foreach(need ${X_NEEDS})
+      if(need STREQUAL "xdotool" AND NOT X11_TEST_XDOTOOL)
+        list(APPEND missing xdotool)
+      elseif(need STREQUAL "xlib" AND NOT X11_TEST_XLIB)
+        list(APPEND missing python3-xlib)
+      elseif(need STREQUAL "gtk" AND NOT X11_TEST_GTK)
+        list(APPEND missing python3-gi)
+      endif()
+    endforeach()
+
+    string(REPLACE ".sh" "" name "x11.${script}")
+    add_test(NAME ${name}
+      COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/x11/${script} ${X_ARGS}
+      WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(${name} PROPERTIES
+      LABELS x11
+      RUN_SERIAL TRUE
+      TIMEOUT 120
+      PASS_REGULAR_EXPRESSION "(^|\n)ok\n")
+    if(missing)
+      message(STATUS "x11 check ${script} disabled, missing: ${missing}")
+      set_tests_properties(${name} PROPERTIES DISABLED TRUE)
+    endif()
+  endfunction()
+
+  set(polybar_bin $<TARGET_FILE:polybar>)
+  set(polybar_msg_bin $<TARGET_FILE:polybar-msg>)
+  add_x11_test(xwindow_event_mask.sh NEEDS xlib ARGS ${polybar_bin})
+  add_x11_test(script_pixmap_leak.sh NEEDS xdotool xlib ARGS ${polybar_bin} 10)
+  add_x11_test(xwindow_title_tags.sh NEEDS xdotool xlib ARGS ${polybar_bin})
+  add_x11_test(tray_clients.sh NEEDS xlib gtk ARGS ${polybar_bin})
+  add_x11_test(ipc_hook_hang.sh ARGS ${polybar_bin} ${polybar_msg_bin} 10)
+  add_x11_test(script_fd_leak.sh ARGS ${polybar_bin})
+endif()
+# }}}
