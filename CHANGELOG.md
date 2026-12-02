@@ -41,6 +41,9 @@ by [@stringlapse](https://github.com/stringlapse).
 ### Fixed
 - `internal/mpd`: its thread changed the player status, and dropped and reopened the connection, while the bar was drawing the module from them (ThreadSanitizer: 5 race reports per run). The status now changes only while the module is not being drawn, and drawing no longer touches the connection.
 
+### Changed
+- `internal/network` on a bridge (`br0`, ...): `%linkspeed%` shows the speed of its fastest connected member port, or `N/A` if none reports one; it was always `0 Mbit/s`.
+
 ### Added
 - `tests/x11/mpd_races.sh`: runs the mpd module against a private mpd while `mpc` keeps changing it, under ThreadSanitizer.
 

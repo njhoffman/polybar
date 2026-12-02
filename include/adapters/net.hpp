@@ -42,6 +42,14 @@ namespace net {
    */
   string format_speedrate(double bytes, double seconds, int minwidth, const string& unit);
 
+  /**
+   * Link speed of a bridge in Mbit/s: the fastest of its member ports (the
+   * entries of NET_PATH/bridge/brif/) whose operstate is up, or -1 if none
+   * reports a speed (wireless and virtual ports such as veth have none).
+   * net_path is the sysfs directory, for tests.
+   */
+  int bridge_link_speed(const string& bridge, const string& net_path = "/sys/class/net/");
+
   DEFINE_ERROR(network_error);
 
   bool is_interface_valid(const string& ifname);

@@ -1,5 +1,9 @@
 #include "adapters/net.hpp"
 
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <cstdlib>
 #include <limits>
 
 #include "common/test.hpp"
@@ -36,3 +40,56 @@ TEST(NetSpeedrate, noTimePassed) {
 TEST(NetSpeedrate, aboveGigaStaysInGiga) {
   EXPECT_EQ("5000.00 GB/s", format_speedrate(5e12, 1, 3, "B/s"));
 }
+
+// Bridge link speed {{{
+
+namespace {
+  // a fake /sys/class/net/ under a temporary directory
+  class BridgeSpeed : public ::testing::Test {
+   protected:
+    void SetUp() override {
+      char tmpl[] = "/tmp/polybar-net-XXXXXX";
+      ASSERT_NE(nullptr, mkdtemp(tmpl));
+      root = string(tmpl) + "/";
+      mkdir((root + "br0").c_str(), 0755);
+      mkdir((root + "br0/brif").c_str(), 0755);
+    }
+    void TearDown() override {
+      ASSERT_EQ(0, std::system(("rm -rf '" + root + "'").c_str()));
+    }
+    // a member port; speed "" leaves the file out
+    void port(const string& name, const string& operstate, const string& speed) {
+      mkdir((root + name).c_str(), 0755);
+      file_util::write_contents(root + name + "/operstate", operstate + "\n");
+      if (!speed.empty()) {
+        file_util::write_contents(root + name + "/speed", speed + "\n");
+      }
+      ASSERT_EQ(0, symlink(("../../" + name).c_str(), (root + "br0/brif/" + name).c_str()));
+    }
+    string root;
+  };
+}  // namespace
+
+TEST_F(BridgeSpeed, fastestUpPort) {
+  port("eth0", "up", "1000");
+  port("eth1", "up", "2500");
+  port("eth2", "down", "10000");
+  EXPECT_EQ(2500, net::bridge_link_speed("br0", root));
+}
+
+TEST_F(BridgeSpeed, portsWithoutSpeed) {
+  // wireless and virtual ports: no speed file, or -1, or garbage
+  port("wlan0", "up", "");
+  port("veth0", "up", "-1");
+  port("tap0", "up", "fast");
+  EXPECT_EQ(-1, net::bridge_link_speed("br0", root));
+  port("eth0", "up", "100");
+  EXPECT_EQ(100, net::bridge_link_speed("br0", root));
+}
+
+TEST_F(BridgeSpeed, noPorts) {
+  EXPECT_EQ(-1, net::bridge_link_speed("br0", root));
+  EXPECT_EQ(-1, net::bridge_link_speed("missing", root));
+}
+
+// }}}

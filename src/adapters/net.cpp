@@ -15,7 +15,9 @@
 #include <sys/types.h>
 
 #include <cassert>
+#include <cstdlib>
 #include <iomanip>
+#include <limits>
 
 #include "common.hpp"
 #include "settings.hpp"
@@ -88,6 +90,25 @@ namespace net {
     string str{canonical};
 
     return {str, str != ifname};
+  }
+
+  int bridge_link_speed(const string& bridge, const string& net_path) {
+    int fastest = -1;
+    for (const auto& port_path : file_util::glob(net_path + bridge + "/brif/*")) {
+      const string port = port_path.substr(port_path.find_last_of('/') + 1);
+      const string dir = net_path + port + "/";
+      if (string_util::trim(file_util::contents(dir + "operstate"), isspace) != "up") {
+        continue;
+      }
+      // a port without a speed fails the read or reports -1
+      const string speed = string_util::trim(file_util::contents(dir + "speed"), isspace);
+      char* end = nullptr;
+      const long value = std::strtol(speed.c_str(), &end, 10);
+      if (!speed.empty() && *end == '\0' && value > fastest && value <= std::numeric_limits<int>::max()) {
+        fastest = static_cast<int>(value);
+      }
+    }
+    return fastest;
   }
 
   /**
@@ -388,9 +409,8 @@ namespace net {
     }
 
     if (m_bridge) {
-      /* If bridge network then link speed cannot be computed
-       * TODO: Identify the physical network in bridge and compute the link speed
-       */
+      // a bridge has no speed of its own: report its fastest member port
+      m_linkspeed = bridge_link_speed(m_interface);
       return true;
     }
 
