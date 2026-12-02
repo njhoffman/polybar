@@ -76,6 +76,7 @@ add_unit_test(modules/cpu)
 add_unit_test(modules/format)
 add_unit_test(modules/fs)
 add_unit_test(modules/memory)
+add_unit_test(modules/timer)
 add_unit_test(adapters/net)
 
 # Run make check to build and run all unit tests

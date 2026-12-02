@@ -7,6 +7,24 @@ POLYBAR_NS
 namespace modules {
   using interval_t = chrono::duration<double>;
 
+  namespace timer_util {
+    /*
+     * How long to sleep, at wall-clock time `now` (since the epoch), until
+     * `margin` past the next multiple of `interval` on the wall clock. Aligned
+     * to the wall clock, `interval = 60` updates as the minute changes. The
+     * margin lets time() (a coarse clock) see the new second; a wait that ends
+     * early, before the margin has passed, goes on to the same boundary.
+     */
+    inline chrono::nanoseconds wait_for_next_tick(
+        chrono::nanoseconds now, chrono::nanoseconds interval, chrono::nanoseconds margin) {
+      auto since_tick = (now - margin) % interval;
+      if (since_tick < 0ns) {
+        since_tick += interval;
+      }
+      return interval - since_tick;
+    }
+  }  // namespace timer_util
+
   template <class Impl>
   class timer_module : public module<Impl> {
    public:
@@ -53,21 +71,14 @@ namespace modules {
           if (check()) {
             CAST_MOD(Impl)->broadcast();
           }
-          // wait until next full interval to avoid drifting clocks
-          using clock = chrono::steady_clock;
-          using sys_duration_t = clock::time_point::duration;
-
-          auto sys_interval = chrono::duration_cast<sys_duration_t>(m_interval);
-          clock::time_point now = clock::now();
-          sys_duration_t adjusted = sys_interval - (now.time_since_epoch() % sys_interval);
-
-          // The seemingly arbitrary addition of 500ms is due
-          // to the fact that if we wait the exact time our
-          // thread will be woken just a tiny bit prematurely
-          // and therefore the wrong time will be displayed.
-          // It is currently unknown why exactly the thread gets
-          // woken prematurely.
-          CAST_MOD(Impl)->sleep_until(now + adjusted + 500ms);
+          // Wait until the next full interval on the wall clock (#3192). The
+          // steady clock's epoch is the boot time, so aligning to it put the
+          // updates anywhere within the interval: a date with interval = 60
+          // changed up to a minute late. The sleep itself runs on the steady
+          // clock, which wall-clock steps do not disturb.
+          auto wait = timer_util::wait_for_next_tick(chrono::system_clock::now().time_since_epoch(),
+              std::max<chrono::nanoseconds>(chrono::duration_cast<chrono::nanoseconds>(m_interval), 1ms), 20ms);
+          CAST_MOD(Impl)->sleep_until(chrono::steady_clock::now() + wait);
         }
       } catch (const exception& err) {
         CAST_MOD(Impl)->halt(err.what());
