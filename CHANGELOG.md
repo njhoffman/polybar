@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.29] - 2026-12-02
+### Build
+- CMake 3.16 or newer is required (was 3.5; the tests already needed 3.16). Linker flags are set with `target_link_options` on the targets instead of `CMAKE_EXE_LINKER_FLAGS`, so `polybar --version` and the configure summary no longer list them twice.
+
 ## [3.7.2-nh.28] - 2026-12-02
 ### Fixed
 - Scripts no longer inherit the bar's own descriptors: the legacy IPC fifo (with `enable-ipc`) and the `internal/network` module's socket stayed open in every script and background job polybar started. Everything polybar opens itself (also the bspwm socket and the inotify fds of battery and backlight) is now close-on-exec.

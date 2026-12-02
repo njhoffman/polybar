@@ -217,6 +217,7 @@ if (TARGET LibInotify::LibInotify)
 endif()
 
 target_compile_options(poly PUBLIC ${cxx_flags})
+target_link_options(poly PUBLIC ${cxx_linker_flags})
 set_target_properties(poly PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/libs)
 # }}}
 
