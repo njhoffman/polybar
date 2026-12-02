@@ -45,6 +45,84 @@ namespace drawtypes {
       }
       return out;
     }
+    /*
+     * Byte length of the formatting tag that starts at text[i] ("%{...}"), or 0
+     * if none does (no closing brace). An action command runs to the next
+     * unescaped ':', as in the parser, so a '}' inside one does not end the tag.
+     */
+    size_t tag_length(const string& text, size_t i) {
+      if (text.compare(i, 2, "%{") != 0) {
+        return 0;
+      }
+      for (size_t j = i + 2; j < text.size(); j++) {
+        if (text[j] == '}') {
+          return j + 1 - i;
+        }
+        if (text[j] == ':') {
+          for (j++; j < text.size() && !(text[j] == ':' && text[j - 1] != '\\'); j++) {
+          }
+          if (j == text.size()) {
+            return 0;
+          }
+        }
+      }
+      return 0;
+    }
+
+    /*
+     * The unit of text at text[i]: its visible width and byte length. A tag is
+     * not visible, %{%} is the text "%{" and stays whole, anything else is one
+     * code point.
+     */
+    std::pair<size_t, size_t> next_unit(const string& text, size_t i) {
+      if (size_t n = tag_length(text, i)) {
+        return {text.compare(i, 4, "%{%}") == 0 ? 2 : 0, n};
+      }
+      size_t n = 1;
+      while (i + n < text.size() && (text[i + n] & 0xC0) == 0x80) {
+        n++;
+      }
+      return {1, n};
+    }
+
+    /*
+     * Number of visible characters (code points) in text: formatting tags do not
+     * count towards minlen and maxlen.
+     */
+    size_t visible_len(const string& text) {
+      size_t len = 0;
+      for (size_t i = 0; i < text.size();) {
+        auto [width, n] = next_unit(text, i);
+        len += width;
+        i += n;
+      }
+      return len;
+    }
+
+    /*
+     * Cuts text after `width` visible characters and puts `suffix` there. Every
+     * tag is kept, also those after the cut, so colors, attributes and action
+     * blocks opened before it are still closed.
+     */
+    string truncate_visible(const string& text, size_t width, const string& suffix) {
+      string out;
+      out.reserve(text.size() + suffix.size());
+      size_t len = 0;
+      bool cut = false;
+      for (size_t i = 0; i < text.size();) {
+        auto [w, n] = next_unit(text, i);
+        if (!cut && len + w > width) {
+          out += suffix;
+          cut = true;
+        }
+        if (!cut || w == 0) {
+          out.append(text, i, n);
+          len += w;
+        }
+        i += n;
+      }
+      return out;
+    }
   } // namespace
 
   /**
@@ -53,14 +131,14 @@ namespace drawtypes {
    * Here tokens are replaced with values and minlen and maxlen properties are applied
    */
   string label::get() const {
-    const size_t len = string_util::char_len(m_tokenized);
+    const size_t len = visible_len(m_tokenized);
     if (len >= m_minlen) {
       string text = m_tokenized;
       if (m_maxlen > 0 && len > m_maxlen) {
         if (m_ellipsis) {
-          text = string_util::utf8_truncate(std::move(text), m_maxlen - 3) + "...";
+          text = truncate_visible(text, m_maxlen - 3, "...");
         } else {
-          text = string_util::utf8_truncate(std::move(text), m_maxlen);
+          text = truncate_visible(text, m_maxlen, "");
         }
       }
       return expand_literal_percent(std::move(text));
@@ -133,10 +211,10 @@ namespace drawtypes {
 
     for (auto&& tok : m_tokens) {
       string repl{replacement};
-      size_t len = string_util::char_len(repl);
+      size_t len = visible_len(repl);
       if (token == tok.token) {
         if (tok.max != 0_z && len > tok.max) {
-          repl = string_util::utf8_truncate(std::move(repl), tok.max) + tok.suffix;
+          repl = truncate_visible(repl, tok.max, tok.suffix);
         } else if (tok.min != 0_z && len < tok.min) {
           if (tok.rpadding) {
             repl.append(tok.min - len, ' ');

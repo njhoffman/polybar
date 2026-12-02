@@ -172,3 +172,54 @@ TEST(LabelLiteral, markerInInputDropped) {
 }
 
 // }}}
+
+// Formatting tags do not count towards minlen and maxlen (upstream #531) {{{
+
+namespace {
+  label_t tag_label(const string& text, size_t minlen, size_t maxlen, bool ellipsis = true, vector<token> tokens = {}) {
+    return std::make_shared<label>(text, rgba{}, rgba{}, rgba{}, rgba{}, 0, side_values{ZERO_SPACE, ZERO_SPACE},
+        side_values{ZERO_SPACE, ZERO_SPACE}, minlen, maxlen, alignment::LEFT, ellipsis, move(tokens));
+  }
+} // namespace
+
+TEST(LabelTags, fitsWithoutCountingTags) {
+  EXPECT_EQ("%{F#ff0000}abc%{F-}", tag_label("%{F#ff0000}abc%{F-}", 0, 3)->get());
+}
+
+TEST(LabelTags, maxlenKeepsTagsAfterTheCut) {
+  EXPECT_EQ("%{F#ff0000}ab...%{F-}", tag_label("%{F#ff0000}abcdef%{F-}", 0, 5)->get());
+  EXPECT_EQ("%{F#ff0000}abc%{F-}", tag_label("%{F#ff0000}abcdef%{F-}", 0, 3, false)->get());
+  // an action block opened before the cut is still closed
+  EXPECT_EQ("%{A1:x:}%{u#fff +u}a%{-u}%{A}", tag_label("%{A1:x:}%{u#fff +u}abc%{-u}%{A}", 0, 1, false)->get());
+}
+
+TEST(LabelTags, minlenPadsVisibleText) {
+  EXPECT_EQ("%{F#ff0000}ab%{F-}  ", tag_label("%{F#ff0000}ab%{F-}", 4, 0)->get());
+}
+
+TEST(LabelTags, tokenMaxlen) {
+  // %output:0:4:~%, with a '}' inside the action command
+  auto l = tag_label("[%output%]", 0, 0, true, {{"%output%", 0, 4, "~"}});
+  l->replace_token("%output%", "%{A1:echo }:}abcdef%{A}");
+  EXPECT_EQ("[%{A1:echo }:}abcd~%{A}]", l->get());
+
+  auto fits = tag_label("%output%", 0, 0, true, {{"%output%", 0, 4, "~"}});
+  fits->replace_token("%output%", "%{F#fff}abcd%{F-}");
+  EXPECT_EQ("%{F#fff}abcd%{F-}", fits->get());
+}
+
+TEST(LabelTags, literalPercentTagIsTwoCharacters) {
+  // %{%} is the text "%{": it counts as two and is never split
+  EXPECT_EQ("a", tag_label("a%{%}b", 0, 2, false)->get());
+  EXPECT_EQ("a%{%}", tag_label("a%{%}b", 0, 3, false)->get());
+}
+
+TEST(LabelTags, unclosedTagIsText) {
+  EXPECT_EQ("ab%", tag_label("ab%{F#f00", 0, 3, false)->get());
+}
+
+TEST(LabelTags, codePoints) {
+  EXPECT_EQ("äö%{F-}", tag_label("äöü%{F-}x", 0, 2, false)->get());
+}
+
+// }}}

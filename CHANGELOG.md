@@ -40,6 +40,7 @@ by [@stringlapse](https://github.com/stringlapse).
 ## [3.7.2-nh.28] - 2026-12-02
 ### Fixed
 - Scripts no longer inherit the bar's own descriptors: the legacy IPC fifo (with `enable-ipc`) and the `internal/network` module's socket stayed open in every script and background job polybar started. Everything polybar opens itself (also the bspwm socket and the inotify fds of battery and backlight) is now close-on-exec.
+- `label-maxlen`, `label-minlen` and token limits (`%output:0:20:...%`) count only the text that is shown: formatting tags in a script's output or a label (`%{F#f00}`, action tags) made the text cut short, or cut inside a tag (upstream [`#531`](https://github.com/polybar/polybar/issues/531)). Tags after the cut are kept, so a color or click area opened before it is still closed.
 
 ### Added
 - `tests/x11/script_fd_leak.sh`: a script module lists the descriptors it inherited; on nh.27 they include the fifo and the network socket.
