@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.31] - 2026-12-02
+### Changed
+- TODO.md: the upstream feature PRs (#3254, #3241, #3230, #3108, #2486, #2735, #2868) are evaluated and none is taken: the local config uses none of them, and each would be a merge-conflict risk.
+
 ## [3.7.2-nh.30] - 2026-12-02
 ### Changed
 - Code: `config::get<const char*>()` no longer compiles; it returned a pointer into a string that was already destroyed (nothing used it).
