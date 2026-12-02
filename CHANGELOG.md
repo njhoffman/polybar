@@ -37,6 +37,11 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.33] - 2026-12-02
+### Fixed
+- `internal/battery`: a battery that is plugged in but not charging shows `format-full`. A charge threshold (`status` reads `Not charging`) used to show as discharging, or low; so did a battery the kernel reports `Full` below `full-at`; and one that keeps reporting `Charging` at a rate of 0 at its threshold showed as charging forever (upstream PR [`#3157`](https://github.com/polybar/polybar/pull/3157), which would also have shown a discharging battery with a rate of 0 as full).
+- Timer modules (`date`, `cpu`, `memory`, ...) update within a second of a resume from suspend instead of sleeping out the rest of their interval: a 60 s module could show stale values for up to a minute.
+
 ## [3.7.2-nh.32] - 2026-12-02
 ### Added
 - A module warns when a `format` or `format-*` key belongs to none of its formats and so is never read, and lists the formats it has: `format-prefix` on `internal/network`, whose formats are `format-connected`, `format-disconnected` and `format-packetloss`, did nothing without a word (upstream [`#3246`](https://github.com/polybar/polybar/issues/3246)).
