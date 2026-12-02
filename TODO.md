@@ -82,7 +82,7 @@ Work continues on minerva (`~/ghq/github.com/njhoffman/polybar`); see `CLAUDE.md
 ## 6. Code cleanup
 
 - [ ] **Deprecated config keys still carried.** (p3) [refactor] `src/components/builder.cpp:184` (bar `spacing`), `src/components/controller.cpp:330` (old action names), `include/components/types.hpp:217`, `src/modules/bspwm.cpp:74`. Remove only if upstream does, to avoid divergence.
-- [ ] **Config parser does not validate references.** (p3) [bug] `src/components/config_parser.cpp:285`: `${...}` references are not checked at parse time, so typos surface late. Upstream #2713 is the same class of problem for format tags.
+- [x] **Config parser does not validate references.** (p3) [bug] Done in 3.7.2-nh.29: after loading, `config::find_missing_references()` walks the bar, its modules (from `modules-left/center/right`), `settings` and `global/wm`, following reference chains with root/self resolved as at runtime; each `${section.key}` without a fallback whose target is missing is logged as a warning with file:line (`config_parser`), and the bar still starts. env/xrdb/file references and modules of other bars are not checked (root would mean another bar there). The user's config gives no warnings; tests in `tests/unit_tests/components/config.cpp`. Upstream #2713 (format tags) is not covered.
 - [x] **Bridge interfaces report no link speed.** (p3) [feature] Done in 3.7.2-nh.29: `%linkspeed%` on a bridge is the fastest member port whose operstate is up (`net::bridge_link_speed`, reading `brif/`), `N/A` when none reports a speed (wireless, veth, tap); it used to show `0 Mbit/s`. Unit tests on a fake sysfs in `tests/unit_tests/adapters/net.cpp`; not checked on a real bridge (minerva's `docker0` has no ports, and making one needs sudo).
 
 ## 7. Tests

@@ -53,6 +53,17 @@ config config_parser::parse(string barname) {
     conf.use_xrm();
   }
 
+  // a typo in a ${section.key} reference otherwise shows only when the value is read
+  for (const auto& missing : conf.find_missing_references()) {
+    string where;
+    auto origin = m_origins.find({missing.section, missing.key});
+    if (origin != m_origins.end()) {
+      where = m_files[origin->second.first] + ":" + to_string(origin->second.second) + ": ";
+    }
+    m_log.warn("%s%s.%s = %s: the reference does not exist and has no fallback", where, missing.section,
+        missing.key, missing.reference);
+  }
+
   return conf;
 }
 
@@ -81,6 +92,7 @@ sectionmap_t config_parser::create_sectionmap() {
 
       if (valuemap.find(key) == valuemap.end()) {
         valuemap.emplace(key, value);
+        m_origins[{current_section, key}] = {line.file_index, line.line_no};
       } else {
         // Key already exists in this section
         throw syntax_error("Duplicate key name \"" + key + "\" defined in section \"" + current_section + "\"",
@@ -281,8 +293,6 @@ std::pair<string, string> config_parser::parse_key(const line_t& line, const str
   if (value.size() >= 2 && value.front() == '"' && value.back() == '"') {
     value = value.substr(1, value.size() - 2);
   }
-
-  // TODO check value for references
 
 #if WITH_XRM
   // Use xrm, if at least one value is an xrdb reference

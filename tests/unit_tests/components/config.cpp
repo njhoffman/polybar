@@ -1,5 +1,7 @@
 #include "components/config.hpp"
 
+#include <algorithm>
+
 #include "common/test.hpp"
 #include "components/logger.hpp"
 
@@ -81,4 +83,69 @@ TEST_F(ConfigReferences, chainUnwindsAfterError) {
   EXPECT_THROW(conf.get<string>("colors", "a"), value_error);
   EXPECT_EQ("#ff0000", conf.get<string>("colors", "accent"));
   EXPECT_THROW(conf.get<string>("colors", "a"), value_error);
+}
+
+/**
+ * References that cannot resolve, found when the config is loaded
+ */
+namespace {
+  vector<string> missing(const config& conf) {
+    vector<string> out;
+    for (const auto& m : conf.find_missing_references()) {
+      out.push_back(m.section + "." + m.key + " = " + m.reference);
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+  }
+}  // namespace
+
+TEST(ConfigMissingReferences, findsTyposInUsedSections) {
+  const logger l = logger(loglevel::NONE);
+  config conf{l, "/dev/zero", "top"};
+  conf.set_sections({
+      {"colors", {{"bg", "#000000"}, {"fg", "${colors.fgg}"}}},
+      {"bar/top",
+          {
+              {"background", "${colors.bg}"},
+              {"foreground", "${colors.fg}"},
+              {"border-color", "${colours.bg}"},
+              {"padding", "${self.pad}"},
+              {"margin", "${root.margin-x:2}"},
+              {"font-0", "${env:POLYBAR_FONT}"},
+              {"modules-left", "date ${colors.bg}"},
+              {"modules-right", "cpu"},
+          }},
+      {"module/date", {{"type", "internal/date"}, {"label", "${root.lable}"}}},
+      {"module/cpu", {{"type", "internal/cpu"}, {"format", "${self.format-x}"}}},
+      // not used by bar/top: not checked
+      {"module/unused", {{"label", "${nothing.here}"}}},
+  });
+
+  EXPECT_EQ((vector<string>{
+                "bar/top.border-color = ${colours.bg}",
+                "bar/top.padding = ${self.pad}",
+                // found through the chain from bar/top.foreground
+                "colors.fg = ${colors.fgg}",
+                "module/cpu.format = ${self.format-x}",
+                "module/date.label = ${root.lable}",
+            }),
+      missing(conf));
+}
+
+TEST(ConfigMissingReferences, inheritedAndCycles) {
+  const logger l = logger(loglevel::NONE);
+  config conf{l, "/dev/zero", "narrow"};
+  conf.set_sections({
+      {"bar/wide", {{"height", "20"}, {"width", "${self.size}"}, {"a", "${self.b}"}, {"b", "${self.a}"}}},
+      // self in an inherited value is the inheriting section
+      {"bar/narrow", {{"inherit", "bar/wide"}, {"size", "50%"}}},
+  });
+  EXPECT_EQ(vector<string>{}, missing(conf));
+}
+
+TEST(ConfigMissingReferences, noneInValidConfig) {
+  const logger l = logger(loglevel::NONE);
+  config conf{l, "/dev/zero", "top"};
+  conf.set_sections({{"colors", {{"red", "#ff0000"}}}, {"bar/top", {{"background", "${colors.red}"}}}});
+  EXPECT_TRUE(conf.find_missing_references().empty());
 }

@@ -193,6 +193,83 @@ void config::copy_inherited() {
   }
 }
 
+string config::resolve_section(string section, const string& current_section) const {
+  section = string_util::replace(section, "BAR", this->section(), 0, 3);
+  section = string_util::replace(section, "root", this->section(), 0, 4);
+  section = string_util::replace(section, "self", current_section, 0, 4);
+  return section;
+}
+
+vector<config::missing_reference> config::find_missing_references() const {
+  vector<string> checked{section(), "settings", "global/wm"};
+  for (const char* list : {"modules-left", "modules-center", "modules-right"}) {
+    string names;
+    try {
+      // not get(), which logs a failed lookup: the bar reports that when it reads the list
+      if (has(section(), list)) {
+        names = dereference(section(), list, m_sections.at(section()).at(list));
+      }
+    } catch (const std::exception&) {
+      continue;
+    }
+    for (auto&& name : string_util::split(names, ' ')) {
+      if (!name.empty()) {
+        checked.emplace_back("module/" + name);
+      }
+    }
+  }
+
+  vector<missing_reference> found;
+  for (const auto& name : checked) {
+    auto it = m_sections.find(name);
+    if (it == m_sections.end()) {
+      continue;
+    }
+    for (const auto& kv : it->second) {
+      find_missing_references(name, kv.first, kv.second, 0, found);
+    }
+  }
+  return found;
+}
+
+void config::find_missing_references(const string& section, const string& key, const string& value, int depth,
+    vector<missing_reference>& found) const {
+  // a cycle is reported when the value is read; stop following it here
+  if (depth > 32 || value.size() < 4 || value.compare(0, 2, "${") != 0 || value.back() != '}') {
+    return;
+  }
+
+  const string path = value.substr(2, value.size() - 3);
+  if (path.compare(0, 4, "env:") == 0 || path.compare(0, 5, "xrdb:") == 0 || path.compare(0, 5, "file:") == 0) {
+    return;
+  }
+
+  const size_t dot = path.find('.');
+  const size_t colon = path.find(':', dot == string::npos ? 0 : dot);
+  if (dot == string::npos || colon != string::npos) {
+    // not a reference polybar resolves, or one with a fallback
+    return;
+  }
+
+  const string target_section = resolve_section(path.substr(0, dot), section);
+  const string target_key = path.substr(dot + 1);
+
+  auto it = m_sections.find(target_section);
+  const valuemap_t::const_iterator target =
+      it == m_sections.end() ? valuemap_t::const_iterator{} : it->second.find(target_key);
+  if (it == m_sections.end() || target == it->second.end()) {
+    for (const auto& f : found) {
+      if (f.section == section && f.key == key) {
+        return;
+      }
+    }
+    found.push_back({section, key, value});
+    return;
+  }
+
+  find_missing_references(target_section, target_key, target->second, depth + 1, found);
+}
+
 /**
  * Dereference value reference
  */
@@ -231,9 +308,7 @@ string config::dereference_local(string section, const string& key, const string
     m_log.warn("${BAR.key} is deprecated. Use ${root.key} instead");
   }
 
-  section = string_util::replace(section, "BAR", this->section(), 0, 3);
-  section = string_util::replace(section, "root", this->section(), 0, 4);
-  section = string_util::replace(section, "self", current_section, 0, 4);
+  section = resolve_section(move(section), current_section);
 
   // ${section.key:fallback}: look up the key without the fallback, which used to
   // be part of the name looked up, so the fallback won even when the key existed

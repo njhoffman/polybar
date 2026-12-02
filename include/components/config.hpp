@@ -46,6 +46,26 @@ class config {
   void warn_deprecated(const string& section, const string& key, string replacement = "") const;
 
   /**
+   * A ${section.key} reference without a fallback whose target does not exist
+   */
+  struct missing_reference {
+    // where it is written (after inheritance: the inheriting section)
+    string section;
+    string key;
+    // the reference as written, ${...}
+    string reference;
+  };
+
+  /**
+   * The ${section.key} references that will fail, found without resolving
+   * any: checked are the values of the bar, its modules (modules-left, -center,
+   * -right), settings and global/wm, and the references they lead to. root and
+   * self resolve as they would at runtime; env:, xrdb: and file: references and
+   * those with a fallback are not checked.
+   */
+  vector<missing_reference> find_missing_references() const;
+
+  /**
    * Returns true if a given parameter exists
    */
   bool has(const string& section, const string& key) const;
@@ -231,6 +251,12 @@ class config {
    *  ${section.key:fallback}
    */
   string dereference_local(string section, const string& key, const string& current_section) const;
+
+  // BAR, root and self at the start of a reference's section name, resolved
+  string resolve_section(string section, const string& current_section) const;
+
+  void find_missing_references(const string& section, const string& key, const string& value, int depth,
+      vector<missing_reference>& found) const;
 
   /**
    * Dereference environment variable reference defined using:

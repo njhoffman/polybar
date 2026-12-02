@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <set>
 
 #include "common.hpp"
@@ -238,6 +239,12 @@ class config_parser {
    * with sections
    */
   vector<line_t> m_lines;
+
+  /**
+   * Where each section's keys are defined: index into m_files and line number,
+   * for warnings about their values
+   */
+  std::map<std::pair<string, string>, std::pair<int, int>> m_origins;
 
   /**
    * @brief None of these characters can be used in the key and section names
