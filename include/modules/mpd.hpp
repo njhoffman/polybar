@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 
 #include "adapters/mpd.hpp"
@@ -84,7 +85,20 @@ namespace modules {
     static constexpr const char* FORMAT_OFFLINE{"format-offline"};
     static constexpr const char* TAG_LABEL_OFFLINE{"<label-offline>"};
 
+    /*
+     * The connection belongs to the module's thread: has_event() opens, idles
+     * on and drops it without the build lock, so the render thread (get_output,
+     * get_format, build) must not touch it. It reads m_connected and m_status,
+     * which only update() changes, under the build lock (#1732).
+     */
     unique_ptr<mpdconnection> m_mpd;
+    bool m_connected{false};
+
+    // idle events has_event() received, for update() to apply to m_status
+    int m_idle_flags{0};
+
+    // set by update(); get_output() reads it before taking the build lock
+    std::atomic<bool> m_queue_empty{false};
 
     /*
      * Stores the mpdstatus instance for the current connection

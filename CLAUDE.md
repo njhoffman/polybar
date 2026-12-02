@@ -60,7 +60,8 @@ Install the user's own build with the shell recipe (`~/.shell`):
 `tests/x11/module_races.sh POLYBAR POLYBAR_MSG` (a `-fsanitize=thread` build in `build/tsan`, see the script) and
 `tests/x11/tray_clients.sh POLYBAR` (needs python3-gi) and
 `tests/x11/ipc_hook_hang.sh POLYBAR POLYBAR_MSG` and
-`tests/x11/script_fd_leak.sh POLYBAR [IFACE]` run a bar on Xvfb and print
+`tests/x11/script_fd_leak.sh POLYBAR [IFACE]` and
+`tests/x11/mpd_races.sh POLYBAR` (TSan build; starts its own mpd) run a bar on Xvfb and print
 `ok` or `FAIL`; `tests/x11/xprops.py` sets EWMH root properties and reads event
 masks and pixmap counts (X-Resource), and `window TITLE` maps a titled window. They need Xvfb, xdotool, xterm and
 python3-xlib (all on minerva). Run them against an old binary first to see them

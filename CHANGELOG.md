@@ -38,6 +38,12 @@ by [@stringlapse](https://github.com/stringlapse).
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
 ## [3.7.2-nh.29] - 2026-12-02
+### Fixed
+- `internal/mpd`: its thread changed the player status, and dropped and reopened the connection, while the bar was drawing the module from them (ThreadSanitizer: 5 race reports per run). The status now changes only while the module is not being drawn, and drawing no longer touches the connection.
+
+### Added
+- `tests/x11/mpd_races.sh`: runs the mpd module against a private mpd while `mpc` keeps changing it, under ThreadSanitizer.
+
 ### Build
 - CMake 3.16 or newer is required (was 3.5; the tests already needed 3.16). Linker flags are set with `target_link_options` on the targets instead of `CMAKE_EXE_LINKER_FLAGS`, so `polybar --version` and the configure summary no longer list them twice.
 

@@ -186,7 +186,8 @@ namespace modules {
     }
 
     if (!m_status) {
-      m_status = m_mpd->get_status_safe();
+      // update() fetches the status of the new connection
+      return true;
     }
 
     try {
@@ -194,8 +195,8 @@ namespace modules {
 
       int idle_flags = 0;
       if ((idle_flags = m_mpd->noidle()) != 0) {
-        // Update status on every event
-        m_status->update(idle_flags, m_mpd.get());
+        // update() applies them to the status, under the build lock
+        m_idle_flags |= idle_flags;
         return true;
       }
     } catch (const mpd_exception& err) {
@@ -218,24 +219,45 @@ namespace modules {
   }
 
   bool mpd_module::update() {
-    if (connected()) {
+    m_connected = connected();
+    if (!m_connected) {
+      // a new connection starts with a fresh status
+      m_status.reset();
+      m_idle_flags = 0;
+      m_queue_empty = false;
+    }
+
+    if (m_connected) {
       m_statebroadcasted = mpd::connection_state::CONNECTED;
-    } else if (!connected() && m_statebroadcasted != mpd::connection_state::DISCONNECTED) {
+    } else if (m_statebroadcasted != mpd::connection_state::DISCONNECTED) {
       m_statebroadcasted = mpd::connection_state::DISCONNECTED;
-    } else if (!connected()) {
+    } else {
       return false;
     }
 
-    if (!m_status) {
-      if (connected() && (m_status = m_mpd->get_status_safe())) {
-        return false;
+    try {
+      if (m_connected && !m_status) {
+        m_status = m_mpd->get_status_safe();
+        m_idle_flags = 0;
+      } else if (m_status) {
+        if (m_idle_flags != 0) {
+          m_status->update(std::exchange(m_idle_flags, 0), m_mpd.get());
+        }
+        if (m_status->match_state(mpdstate::PLAYING)) {
+          // Always update the status while playing
+          m_status->update(-1, m_mpd.get());
+        }
       }
+    } catch (const mpd_exception& err) {
+      m_log.err("%s: %s", name(), err.what());
+      m_mpd.reset();
+      m_connected = false;
+      m_status.reset();
+      m_queue_empty = false;
+      return true;
     }
 
-    if (m_status && m_status->match_state(mpdstate::PLAYING)) {
-      // Always update the status while playing
-      m_status->update(-1, m_mpd.get());
-    }
+    m_queue_empty = m_status && m_status->get_queuelen() == 0;
 
     string artist;
     string album_artist;
@@ -300,11 +322,11 @@ namespace modules {
   }
 
   string mpd_module::get_format() const {
-    if (!connected()) {
+    if (!m_connected) {
       return FORMAT_OFFLINE;
-    } else if (m_status->match_state(mpdstate::PLAYING)) {
+    } else if (m_status && m_status->match_state(mpdstate::PLAYING)) {
       return FORMAT_PLAYING;
-    } else if (m_status->match_state(mpdstate::PAUSED)) {
+    } else if (m_status && m_status->match_state(mpdstate::PAUSED)) {
       return FORMAT_PAUSED;
     } else {
       return FORMAT_STOPPED;
@@ -312,7 +334,8 @@ namespace modules {
   }
 
   string mpd_module::get_output() {
-    if (m_status && m_status->get_queuelen() == 0) {
+    // read before module::get_output() takes the build lock, so not m_status
+    if (m_queue_empty) {
       m_log.info("%s: Hiding module since queue is empty", name());
       return "";
     } else {
