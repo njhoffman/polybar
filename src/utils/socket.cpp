@@ -21,7 +21,7 @@ namespace socket_util {
     struct sockaddr_un socket_addr {};
     socket_addr.sun_family = AF_UNIX;
 
-    if ((m_fd = socket(AF_UNIX, SOCK_STREAM, 0)) == -1) {
+    if ((m_fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0)) == -1) {
       throw system_error("Failed to open unix connection");
     }
 

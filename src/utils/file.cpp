@@ -20,7 +20,7 @@ POLYBAR_NS
 // implementation of file_descriptor {{{
 
 file_descriptor::file_descriptor(const string& path, int flags, bool autoclose) : m_autoclose(autoclose) {
-  if ((m_fd = open(path.c_str(), flags)) == -1) {
+  if ((m_fd = open(path.c_str(), flags | O_CLOEXEC)) == -1) {
     throw system_error("Failed to open file descriptor");
   }
 }

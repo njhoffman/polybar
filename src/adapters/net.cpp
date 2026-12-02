@@ -140,7 +140,7 @@ namespace net {
   network::network(string interface) : m_log(logger::make()), m_interface(move(interface)) {
     assert(is_interface_valid(m_interface));
 
-    m_socketfd = file_util::make_file_descriptor(socket(AF_INET, SOCK_DGRAM, 0));
+    m_socketfd = file_util::make_file_descriptor(socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0));
     if (!*m_socketfd) {
       throw network_error("Failed to open socket");
     }

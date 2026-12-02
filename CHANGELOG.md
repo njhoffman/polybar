@@ -37,6 +37,13 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.28] - 2026-12-02
+### Fixed
+- Scripts no longer inherit the bar's own descriptors: the legacy IPC fifo (with `enable-ipc`) and the `internal/network` module's socket stayed open in every script and background job polybar started. Everything polybar opens itself (also the bspwm socket and the inotify fds of battery and backlight) is now close-on-exec.
+
+### Added
+- `tests/x11/script_fd_leak.sh`: a script module lists the descriptors it inherited; on nh.27 they include the fifo and the network socket.
+
 ## [3.7.2-nh.27] - 2026-11-28
 ### Fixed
 - The bar could freeze for good while running an ipc hook (`custom/ipc`) or reading any command's output: the pipes polybar creates for a command were inherited by every other script started at the same moment, and one that kept running (a tail script, a background job) held the write end open, so the read never ended. The main thread blocks on that read for ipc hooks, which froze the whole bar (upstream [`#3017`](https://github.com/polybar/polybar/issues/3017), reported as freezes on i3 with some script modules). The pipes are now close-on-exec.

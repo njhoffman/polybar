@@ -43,7 +43,7 @@ inotify_watch& inotify_watch::operator=(inotify_watch&& other) noexcept {
  * Attach inotify watch
  */
 void inotify_watch::attach(int mask) {
-  if (m_fd == -1 && (m_fd = inotify_init()) == -1) {
+  if (m_fd == -1 && (m_fd = inotify_init1(IN_CLOEXEC)) == -1) {
     throw system_error("Failed to allocate inotify fd");
   }
   if ((m_wd = inotify_add_watch(m_fd, m_path.c_str(), mask)) == -1) {

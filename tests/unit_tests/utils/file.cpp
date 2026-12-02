@@ -1,11 +1,14 @@
 #include "utils/file.hpp"
 
+#include <fcntl.h>
+
 #include <iomanip>
 #include <iostream>
 
 #include "common/test.hpp"
 #include "utils/command.hpp"
 #include "utils/env.hpp"
+#include "utils/inotify.hpp"
 
 using namespace polybar;
 
@@ -43,4 +46,21 @@ TEST_P(ExpandRelativeTest, correctness) {
   string path, relative_to, expected;
   std::tie(path, relative_to, expected) = GetParam();
   EXPECT_EQ(file_util::expand(path, relative_to), expected);
+}
+
+static bool close_on_exec(int fd) {
+  int flags = fcntl(fd, F_GETFD);
+  return flags != -1 && (flags & FD_CLOEXEC);
+}
+
+TEST(FileDescriptor, closeOnExec) {
+  // a script started while it is open must not inherit it
+  file_descriptor fd("/dev/null", O_RDONLY);
+  EXPECT_TRUE(close_on_exec(static_cast<int>(fd)));
+}
+
+TEST(InotifyWatch, closeOnExec) {
+  inotify_watch watch("/dev/null");
+  watch.attach(IN_MODIFY);
+  EXPECT_TRUE(close_on_exec(watch.get_file_descriptor()));
 }

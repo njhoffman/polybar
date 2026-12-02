@@ -176,7 +176,7 @@ namespace ipc {
 
   ipc::fifo::fifo(loop& loop, ipc& ipc, const string& path) : pipe_handle(loop.handle<PipeHandle>()) {
     int fd{};
-    if ((fd = open(path.c_str(), O_RDONLY | O_NONBLOCK)) == -1) {
+    if ((fd = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC)) == -1) {
       throw system_error("Failed to open pipe '" + path + "'");
     }
 
