@@ -44,6 +44,7 @@ by [@stringlapse](https://github.com/stringlapse).
 ### Added
 - A `${section.key}` reference that cannot resolve (a typo in the section or key, and no `:fallback`) is reported as a warning with its file and line when the config is loaded, instead of only when the value is read. Checked are the bar, its modules, `settings` and `global/wm`, following chains of references; `env:`, `xrdb:` and `file:` references are not.
 - `tests/x11/mpd_races.sh`: runs the mpd module against a private mpd while `mpc` keeps changing it, under ThreadSanitizer.
+- Unit tests for the config getters and value conversions (upstream PR [`#2976`](https://github.com/polybar/polybar/pull/2976)).
 
 ### Changed
 - `internal/network` on a bridge (`br0`, ...): `%linkspeed%` shows the speed of its fastest connected member port, or `N/A` if none reports one; it was always `0 Mbit/s`.
