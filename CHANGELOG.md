@@ -40,6 +40,7 @@ by [@stringlapse](https://github.com/stringlapse).
 ## [3.7.2-nh.32] - 2026-12-02
 ### Added
 - A module warns when a `format` or `format-*` key belongs to none of its formats and so is never read, and lists the formats it has: `format-prefix` on `internal/network`, whose formats are `format-connected`, `format-disconnected` and `format-packetloss`, did nothing without a word (upstream [`#3246`](https://github.com/polybar/polybar/issues/3246)).
+- `tests/x11/reload_clicks.sh` (also in `ctest -L x11`): clicks an action after `-r` reloads and after a screen change under `screenchange-reload`, optionally under i3. Upstream [`#3007`](https://github.com/polybar/polybar/issues/3007) (clicks dead after a reload) does not reproduce with it.
 
 ## [3.7.2-nh.31] - 2026-12-02
 ### Changed
