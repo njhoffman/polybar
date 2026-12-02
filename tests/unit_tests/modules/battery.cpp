@@ -73,3 +73,51 @@ TEST(BatteryConsumption, format) {
   EXPECT_EQ(string::npos, big.find('\0'));
   EXPECT_EQ("100000000000000000000.00", big);
 }
+
+TEST(BatteryStatus, parse) {
+  EXPECT_EQ(status::CHARGING, parse_status("Charging\n"));
+  EXPECT_EQ(status::DISCHARGING, parse_status("Discharging\n"));
+  EXPECT_EQ(status::NOT_CHARGING, parse_status("Not charging\n"));
+  EXPECT_EQ(status::FULL, parse_status("Full"));
+  EXPECT_EQ(status::UNKNOWN, parse_status("Unknown\n"));
+  EXPECT_EQ(status::UNKNOWN, parse_status(""));
+  // not a prefix match: "Charging" used to match anything starting with it
+  EXPECT_EQ(status::UNKNOWN, parse_status("Chargingx"));
+}
+
+namespace {
+  using st = modules::battery_module::state;
+  st state(status s, int charge, std::optional<long long> rate = std::nullopt) {
+    return battery_state(s, charge, 99, 10, rate);
+  }
+}  // namespace
+
+TEST(BatteryState, byStatus) {
+  EXPECT_EQ(st::CHARGING, state(status::CHARGING, 50, 1500000));
+  EXPECT_EQ(st::DISCHARGING, state(status::DISCHARGING, 50, 1500000));
+  EXPECT_EQ(st::LOW, state(status::DISCHARGING, 10));
+  EXPECT_EQ(st::DISCHARGING, state(status::UNKNOWN, 50));
+}
+
+TEST(BatteryState, fullAt) {
+  EXPECT_EQ(st::FULL, state(status::CHARGING, 99, 1500000));
+  EXPECT_EQ(st::FULL, state(status::DISCHARGING, 100, 1500000));
+}
+
+TEST(BatteryState, pluggedInNotCharging) {
+  // a charge threshold: plugged in, holding below full-at
+  EXPECT_EQ(st::FULL, state(status::NOT_CHARGING, 80, 0));
+  // still FULL near the low mark: it is on the adapter, not draining
+  EXPECT_EQ(st::FULL, state(status::NOT_CHARGING, 5));
+  // reported full below full-at
+  EXPECT_EQ(st::FULL, state(status::FULL, 97));
+}
+
+TEST(BatteryState, chargingAtZeroRate) {
+  // upstream #3157: some drivers keep reporting Charging at a threshold
+  EXPECT_EQ(st::FULL, state(status::CHARGING, 80, 0));
+  // no rate file or an unreadable one: trust the status
+  EXPECT_EQ(st::CHARGING, state(status::CHARGING, 80, std::nullopt));
+  // a zero rate while discharging is not full (the PR's version said so)
+  EXPECT_EQ(st::DISCHARGING, state(status::DISCHARGING, 80, 0));
+}

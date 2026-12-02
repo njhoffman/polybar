@@ -39,6 +39,16 @@ namespace modules {
      * Watts with two decimals
      */
     string format_watts(double watts);
+
+    /**
+     * The charge status the kernel reports (sysfs `status`)
+     */
+    enum class status { UNKNOWN = 0, CHARGING, DISCHARGING, NOT_CHARGING, FULL };
+
+    /**
+     * Status from the contents of a battery's `status` file
+     */
+    status parse_status(const string& contents);
   } // namespace battery_util
 
   class battery_module : public inotify_module<battery_module> {
@@ -75,7 +85,7 @@ namespace modules {
       const function<ReturnType()> m_fn;
     };
 
-    using state_reader = mutex_wrapper<value_reader<bool /* is_charging */>>;
+    using state_reader = mutex_wrapper<value_reader<battery_util::status>>;
     using capacity_reader = mutex_wrapper<value_reader<int /* percentage */>>;
     using rate_reader = mutex_wrapper<value_reader<std::optional<unsigned long> /* seconds, nullopt if unknown */>>;
     using consumption_reader = mutex_wrapper<value_reader<string /* watts, empty if unknown */>>;
@@ -152,6 +162,18 @@ namespace modules {
     chrono::steady_clock::time_point m_lastpoll;
     thread m_subthread;
   };
+
+  namespace battery_util {
+    /**
+     * The module state for a charge (percent) and status. A battery that is
+     * plugged in but not charging is full: at or above full-at, reported Full
+     * (often below 100%), Not charging (a charge threshold) or Charging at a rate
+     * of 0 (thresholds on drivers that keep saying Charging, upstream #3157;
+     * rate is the raw sysfs rate, nullopt if unknown).
+     */
+    battery_module::state battery_state(
+        status st, int charge, int full_at, int low_at, std::optional<long long> rate);
+  } // namespace battery_util
 } // namespace modules
 
 POLYBAR_NS_END

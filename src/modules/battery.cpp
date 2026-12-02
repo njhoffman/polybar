@@ -60,6 +60,30 @@ namespace modules {
       out << std::fixed << std::setprecision(2) << watts;
       return out.str();
     }
+
+    status parse_status(const string& contents) {
+      auto value = string_util::trim(contents, [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; });
+      if (value == "Charging") {
+        return status::CHARGING;
+      } else if (value == "Discharging") {
+        return status::DISCHARGING;
+      } else if (value == "Not charging") {
+        return status::NOT_CHARGING;
+      } else if (value == "Full") {
+        return status::FULL;
+      }
+      return status::UNKNOWN;
+    }
+
+    battery_module::state battery_state(
+        status st, int charge, int full_at, int low_at, std::optional<long long> rate) {
+      if (charge >= full_at || st == status::FULL || st == status::NOT_CHARGING) {
+        return battery_module::state::FULL;
+      } else if (st == status::CHARGING) {
+        return rate && *rate == 0 ? battery_module::state::FULL : battery_module::state::CHARGING;
+      }
+      return charge <= low_at ? battery_module::state::LOW : battery_module::state::DISCHARGING;
+    }
   } // namespace battery_util
 
   template <typename ValueReader>
@@ -85,9 +109,12 @@ namespace modules {
     // Make state reader
     if (file_util::exists((m_fstate = path_battery + "status"))) {
       m_state_reader =
-          make_unique<state_reader>([=] { return file_util::contents(m_fstate).compare(0, 8, "Charging") == 0; });
+          make_unique<state_reader>([=] { return battery_util::parse_status(file_util::contents(m_fstate)); });
     } else if (file_util::exists((m_fstate = path_adapter + "online"))) {
-      m_state_reader = make_unique<state_reader>([=] { return file_util::contents(m_fstate).compare(0, 1, "1") == 0; });
+      m_state_reader = make_unique<state_reader>([=] {
+        return file_util::contents(m_fstate).compare(0, 1, "1") == 0 ? battery_util::status::CHARGING
+                                                                       : battery_util::status::DISCHARGING;
+      });
     } else {
       throw module_error("No suitable way to get current charge state");
     }
@@ -134,7 +161,8 @@ namespace modules {
       if (!rate || !now || !full) {
         return std::nullopt;
       }
-      return battery_util::seconds_remaining(*now, *full, *rate, read(*m_state_reader));
+      return battery_util::seconds_remaining(
+          *now, *full, *rate, read(*m_state_reader) == battery_util::status::CHARGING);
     });
 
     m_consumption_reader = make_unique<consumption_reader>([this, from_current]() -> string {
@@ -354,13 +382,11 @@ namespace modules {
    */
   battery_module::state battery_module::current_state() {
     auto charge = read(*m_capacity_reader);
-    if (charge >= m_fullat) {
-      return battery_module::state::FULL;
-    } else if (!read(*m_state_reader)) {
-      return charge <= m_lowat ? battery_module::state::LOW : battery_module::state::DISCHARGING;
-    } else {
-      return battery_module::state::CHARGING;
+    std::optional<long long> rate;
+    if (!m_frate.empty()) {
+      rate = battery_util::parse_sysfs_value(file_util::contents(m_frate));
     }
+    return battery_util::battery_state(read(*m_state_reader), charge, m_fullat, m_lowat, rate);
   }
 
   /**
