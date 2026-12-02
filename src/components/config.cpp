@@ -117,6 +117,18 @@ bool config::has(const string& section, const string& key) const {
 /**
  * Set parameter value
  */
+vector<string> config::keys(const string& section) const {
+  vector<string> keys;
+  auto it = m_sections.find(section);
+  if (it != m_sections.end()) {
+    for (const auto& kv : it->second) {
+      keys.push_back(kv.first);
+    }
+    std::sort(keys.begin(), keys.end());
+  }
+  return keys;
+}
+
 void config::set(const string& section, const string& key, string&& value) {
   auto it = m_sections.find(section);
   if (it == m_sections.end()) {

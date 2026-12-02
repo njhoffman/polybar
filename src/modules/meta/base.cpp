@@ -150,15 +150,44 @@ namespace modules {
   }
 
   void module_formatter::add(string name, string fallback, vector<string>&& tags, vector<string>&& whitelist) {
+    add_known(name);
     string value = m_conf.get(m_modname, name, move(fallback));
     add_value(move(name), move(value), forward<vector<string>>(tags), forward<vector<string>>(whitelist));
   }
 
   void module_formatter::add_optional(string name, vector<string>&& tags, vector<string>&& whitelist) {
+    add_known(name);
     if (m_conf.has(m_modname, name)) {
       string value = m_conf.get(m_modname, name);
       add_value(move(name), move(value), move(tags), move(whitelist));
     }
+  }
+
+  void module_formatter::add_known(string name) {
+    if (std::find(m_known.begin(), m_known.end(), name) == m_known.end()) {
+      m_known.emplace_back(move(name));
+    }
+  }
+
+  vector<string> module_formatter::unknown_format_keys(const vector<string>& keys) const {
+    vector<string> unknown;
+    for (const auto& key : keys) {
+      if (key != DEFAULT_FORMAT && key.compare(0, 7, "format-") != 0) {
+        continue;
+      }
+      bool known = false;
+      for (const auto& name : m_known) {
+        // the format itself, or one of its keys (format-connected-prefix, ...)
+        if (key == name || key.compare(0, name.size() + 1, name + "-") == 0) {
+          known = true;
+          break;
+        }
+      }
+      if (!known) {
+        unknown.push_back(key);
+      }
+    }
+    return unknown;
   }
 
   bool module_formatter::has(const string& tag, const string& format_name) {

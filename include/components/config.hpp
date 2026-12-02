@@ -66,6 +66,11 @@ class config {
   vector<missing_reference> find_missing_references() const;
 
   /**
+   * The keys of a section (after inheritance), or none if there is no such section
+   */
+  vector<string> keys(const string& section) const;
+
+  /**
    * Returns true if a given parameter exists
    */
   bool has(const string& section, const string& key) const;

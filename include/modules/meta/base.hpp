@@ -90,12 +90,32 @@ namespace modules {
     bool has_format(const string& format_name);
     shared_ptr<module_format> get(const string& format_name);
 
+    /*
+     * A format name whose keys the module reads itself, without adding it
+     * (mpd's format-online, the default for its player formats)
+     */
+    void add_known(string name);
+
+    /*
+     * The keys among `keys` that look like format keys ("format", "format-...")
+     * but belong to none of the formats added (even optional ones that were not
+     * set) or declared known: format-prefix on a module whose formats are
+     * format-connected and format-disconnected is never read (#3246).
+     */
+    vector<string> unknown_format_keys(const vector<string>& keys) const;
+
+    const vector<string>& known_formats() const {
+      return m_known;
+    }
+
    protected:
     void add_value(string&& name, string&& value, vector<string>&& tags, vector<string>&& whitelist);
 
     const config& m_conf;
     string m_modname;
     map<string, shared_ptr<module_format>> m_formats;
+    // every format name added or declared, set in the config or not
+    vector<string> m_known;
   };
 
   // }}}

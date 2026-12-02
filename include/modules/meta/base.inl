@@ -7,6 +7,7 @@
 #include "events/signal_emitter.hpp"
 #include "modules/meta/base.hpp"
 #include "utils/action_router.hpp"
+#include "utils/string.hpp"
 
 POLYBAR_NS
 
@@ -68,6 +69,18 @@ namespace modules {
   template <class Impl>
   void module<Impl>::start() {
     m_enabled = true;
+
+    // a format key no format of this module reads is otherwise silently ignored
+    vector<string> formats;
+    for (const auto& key : m_conf.keys(m_name)) {
+      if (key == DEFAULT_FORMAT || key.compare(0, 7, "format-") == 0) {
+        formats.push_back(key);
+      }
+    }
+    for (const auto& key : m_formatter->unknown_format_keys(formats)) {
+      m_log.warn("%s: \"%s\" is not used: it belongs to none of this module's formats (%s)", name(), key,
+          string_util::join(m_formatter->known_formats(), ", "));
+    }
   }
 
   template <class Impl>

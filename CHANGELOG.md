@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.32] - 2026-12-02
+### Added
+- A module warns when a `format` or `format-*` key belongs to none of its formats and so is never read, and lists the formats it has: `format-prefix` on `internal/network`, whose formats are `format-connected`, `format-disconnected` and `format-packetloss`, did nothing without a word (upstream [`#3246`](https://github.com/polybar/polybar/issues/3246)).
+
 ## [3.7.2-nh.31] - 2026-12-02
 ### Changed
 - TODO.md: the upstream feature PRs (#3254, #3241, #3230, #3108, #2486, #2735, #2868) are evaluated and none is taken: the local config uses none of them, and each would be a merge-conflict risk.
