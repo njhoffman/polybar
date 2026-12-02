@@ -41,6 +41,7 @@ by [@stringlapse](https://github.com/stringlapse).
 ### Changed
 - Code: `config::get<const char*>()` no longer compiles; it returned a pointer into a string that was already destroyed (nothing used it).
 - TODO.md: upstream PR [`#2898`](https://github.com/polybar/polybar/pull/2898) (padding colors after the suffix) is covered by 3.7.2-nh.9 and will not be cherry-picked.
+- The local `lib/xpp` edit on charon (a hardcoded `xcbgen` path) is gone: the stock submodule configures there.
 
 ## [3.7.2-nh.29] - 2026-12-02
 ### Fixed

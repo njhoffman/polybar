@@ -11,8 +11,9 @@ item); history: `CHANGELOG.md` (fork releases sit between upstream's
   clone, not this fork.
 - charon (laptop, 8 cores): `~/ghq/github.com/polybar/polybar` (`~/git/polybar`
   links to it). Usually loaded by other sessions; build there only at `nice 19`
-  and never benchmark there. It has an uncommitted local edit in `lib/xpp`
-  (see TODO.md) that exists only on charon.
+  and never benchmark there. Its `~/.local/bin/python3.14` (uv) has no
+  `xcbgen`; xpp's configure falls back to the system `python3`, which does
+  (if that ever fails: `-DPYTHON_EXECUTABLE=/usr/bin/python3`).
 - Neither machine has passwordless sudo: ask the user to run apt or mounts.
 
 ## Versioning and releases
