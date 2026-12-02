@@ -1,5 +1,7 @@
 #pragma once
 
+#include <ctime>
+
 #include "modules/meta/base.hpp"
 
 POLYBAR_NS
@@ -22,6 +24,32 @@ namespace modules {
         since_tick += interval;
       }
       return interval - since_tick;
+    }
+
+    /*
+     * Time since boot, suspend included (CLOCK_BOOTTIME). The steady clock
+     * (CLOCK_MONOTONIC) stops while the machine is suspended.
+     */
+    inline chrono::nanoseconds boottime() {
+      struct timespec ts {};
+      clock_gettime(CLOCK_BOOTTIME, &ts);
+      return chrono::seconds(ts.tv_sec) + chrono::nanoseconds(ts.tv_nsec);
+    }
+
+    /*
+     * Waits until `now()` reaches `deadline`, in sleeps of at most `slice`:
+     * `sleep(d)` sleeps for d on a clock that may stop (and returns true if it
+     * was woken early, which ends the wait), `now()` reads one that does not.
+     * After a resume the wait ends within a slice instead of sleeping out the
+     * time the suspend took from it.
+     */
+    template <class Now, class Sleep>
+    void wait_until(chrono::nanoseconds deadline, chrono::nanoseconds slice, Now&& now, Sleep&& sleep) {
+      for (auto left = deadline - now(); left > 0ns; left = deadline - now()) {
+        if (sleep(std::min(left, slice))) {
+          return;
+        }
+      }
     }
   }  // namespace timer_util
 
@@ -75,10 +103,13 @@ namespace modules {
           // steady clock's epoch is the boot time, so aligning to it put the
           // updates anywhere within the interval: a date with interval = 60
           // changed up to a minute late. The sleep itself runs on the steady
-          // clock, which wall-clock steps do not disturb.
+          // clock, which wall-clock steps do not disturb, in slices of at most
+          // a second measured on the boot clock, so that a suspend does not
+          // leave the module stale for the rest of its interval.
           auto wait = timer_util::wait_for_next_tick(chrono::system_clock::now().time_since_epoch(),
               std::max<chrono::nanoseconds>(chrono::duration_cast<chrono::nanoseconds>(m_interval), 1ms), 20ms);
-          CAST_MOD(Impl)->sleep_until(chrono::steady_clock::now() + wait);
+          timer_util::wait_until(timer_util::boottime() + wait, 1s, timer_util::boottime,
+              [this](chrono::nanoseconds d) { return CAST_MOD(Impl)->sleep_until(chrono::steady_clock::now() + d); });
         }
       } catch (const exception& err) {
         CAST_MOD(Impl)->halt(err.what());

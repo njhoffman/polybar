@@ -191,7 +191,7 @@ namespace modules {
     void idle();
     void sleep(chrono::duration<double> duration);
     template <class Clock, class Duration>
-    void sleep_until(chrono::time_point<Clock, Duration> point);
+    bool sleep_until(chrono::time_point<Clock, Duration> point);
 
     /**
      * Wakes up the module.

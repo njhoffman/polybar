@@ -186,11 +186,12 @@ namespace modules {
 
   template <typename Impl>
   template <class Clock, class Duration>
-  void module<Impl>::sleep_until(chrono::time_point<Clock, Duration> point) {
+  bool module<Impl>::sleep_until(chrono::time_point<Clock, Duration> point) {
     if (running()) {
       std::unique_lock<std::mutex> lck(m_sleeplock);
-      m_sleephandler.wait_until(lck, point);
+      return m_sleephandler.wait_until(lck, point) == std::cv_status::no_timeout;
     }
+    return true;
   }
 
   template <typename Impl>
