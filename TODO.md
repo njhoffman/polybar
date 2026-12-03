@@ -6,7 +6,7 @@ survey of the source, the upstream `hotfix/3.7.3` branch, and the upstream track
 what the local config (`~/.config/polybar`: i3, xwindow, pulseaudio, network, date, cpu,
 memory, 14 custom/script modules, bars run with `-r`, narrow bars via `inherit`) uses.
 
-Reviewed: 2026-11-27
+Reviewed: 2026-12-03
 
 Work continues on minerva (`~/ghq/github.com/njhoffman/polybar`); see `CLAUDE.md` for build, test and release notes.
 
