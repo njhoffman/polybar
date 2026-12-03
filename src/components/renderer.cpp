@@ -295,9 +295,9 @@ void renderer::end() {
  * Pop the current group into the pattern of block a.
  *
  * An alignment can be entered more than once per render (a module in the
- * center that prints %{l}...%{c}...); re-entering resets the block, so only the
- * last pattern is drawn. Destroy the earlier one, which holds an X pixmap,
- * instead of leaking it (#3242).
+ * center that prints %{l}...%{c}...); change_alignment paints the earlier
+ * pattern into the new group and destroys it, so a block normally holds none
+ * here. If one is left, destroy it: it holds an X pixmap (#3242).
  */
 void renderer::pop_block(alignment a) {
   if (m_blocks[a].pattern != nullptr) {
@@ -798,13 +798,27 @@ void renderer::change_alignment(const tags::context& ctxt) {
     }
 
     m_align = align;
-    m_blocks[m_align].x = 0.0;
-    m_blocks[m_align].y = 0.0;
-    m_blocks[m_align].width = 0.;
+    auto& block = m_blocks[m_align];
     m_context->push();
     m_log.trace_x("renderer: push(%i)", static_cast<int>(m_align));
 
-    fill_background();
+    if (block.pattern != nullptr) {
+      // Entered before in this render (a module printing %{l} in a bar that
+      // has modules-left): continue after what the block already holds
+      // instead of drawing over it. Its x, y and width carry on.
+      m_log.trace_x("renderer: re-enter(%i)", static_cast<int>(m_align));
+      m_context->save();
+      *m_context << CAIRO_OPERATOR_SOURCE;
+      *m_context << block.pattern;
+      m_context->paint();
+      m_context->restore();
+      m_context->destroy(&block.pattern);
+    } else {
+      block.x = 0.0;
+      block.y = 0.0;
+      block.width = 0.;
+      fill_background();
+    }
   }
 }
 

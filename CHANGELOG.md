@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.36] - 2026-12-03
+### Fixed
+- A module that prints an alignment tag for a section the bar already drew (`%{l}` from a module in `modules-center`, say) now adds to that section instead of drawing over it from its start. Before, the earlier modules in it disappeared and their click areas stayed where they had been, under the new content.
+
 ## [3.7.2-nh.35] - 2026-12-03
 ### Fixed
 - At startup, the bar could draw a module before its first update, from its defaults: a wireless `internal/network` module showed as disconnected, with `%essid%` and the like unreplaced, for about a second (in about a quarter of starts on the laptop here). A module now appears with its first real output.

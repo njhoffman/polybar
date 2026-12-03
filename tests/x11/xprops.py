@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""xprops.py supported | active WIN | mask WIN | pixmaps WIN | bar | window TITLE | wallpaper"""
+"""xprops.py supported | active WIN | mask WIN | pixmaps WIN | bar | window TITLE | wallpaper | pixel X Y"""
 import sys
 import time
 from Xlib import X, Xatom, display
@@ -37,6 +37,11 @@ elif cmd == "wallpaper":
     for name in ("_XROOTPMAP_ID", "ESETROOT_PMAP_ID"):
         root.change_property(d.intern_atom(name), Xatom.PIXMAP, 32, [pm.id])
     d.set_close_down_mode(X.RetainPermanent)
+elif cmd == "pixel":
+    # the root window's color at X Y, as rrggbb (24-bit visual)
+    img = root.get_image(int(sys.argv[2]), int(sys.argv[3]), 1, 1, X.ZPixmap, 0xFFFFFFFF)
+    b, g, r = img.data[0], img.data[1], img.data[2]
+    print(f"{r:02x}{g:02x}{b:02x}")
 elif cmd == "window":
     # map a window titled TITLE (_NET_WM_NAME and WM_NAME), print its id, keep it until killed
     w = root.create_window(500, 300, 100, 100, 0, d.screen().root_depth, X.InputOutput, X.CopyFromParent)
