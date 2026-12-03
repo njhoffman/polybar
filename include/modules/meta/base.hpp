@@ -240,7 +240,11 @@ namespace modules {
    private:
     atomic<bool> m_enabled{false};
     atomic<bool> m_visible{true};
-    atomic<bool> m_changed{true};
+    // set by broadcast(): until the module's first update has broadcast, the bar
+    // shows nothing for it rather than its formats with untouched defaults (a
+    // network module rendered as disconnected, its tokens unreplaced, for its
+    // first second)
+    atomic<bool> m_changed{false};
     string m_cache;
   };
 
