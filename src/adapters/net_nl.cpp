@@ -27,6 +27,7 @@ namespace net {
     }
 
     if (genl_connect(sk) < 0) {
+      nl_socket_free(sk);
       return false;
     }
 
@@ -53,6 +54,14 @@ namespace net {
       nl_socket_free(sk);
       return false;
     }
+
+    // scan_cb sets these only for the BSS the interface is associated with;
+    // with none (disconnected) they would keep the last network's values, and
+    // connected() would go on seeing its ESSID (#2805)
+    m_essid.clear();
+    m_frequency = 0;
+    m_signalstrength = {};
+    m_linkquality = {};
 
     // nl_send_sync always frees msg
     if (nl_send_sync(sk, msg) < 0) {
