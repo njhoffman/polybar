@@ -14,13 +14,14 @@ using namespace process_util;
 
 TEST(SpawnAsync, is_async) {
   pid_t pid = spawn_async([] { exec_sh("sleep 0.1"); });
-  int status;
+  int status = 0;
 
-  pid_t res = process_util::wait_for_completion_nohang(pid, &status);
+  // still running: the non-blocking wait returns 0 and leaves status alone
+  // (it was read uninitialized here, and gcc 15 left a 0 in it, which reads as
+  // "exited")
+  EXPECT_EQ(0, process_util::wait_for_completion_nohang(pid, &status));
 
-  ASSERT_NE(res, -1);
-
-  EXPECT_FALSE(WIFEXITED(status));
+  EXPECT_EQ(pid, waitpid(pid, &status, 0));
 }
 
 TEST(SpawnAsync, exit_code) {
