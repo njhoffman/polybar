@@ -1,8 +1,10 @@
 #include "adapters/net.hpp"
 
+#include <net/if.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <cstdlib>
 #include <limits>
 
@@ -90,6 +92,32 @@ TEST_F(BridgeSpeed, portsWithoutSpeed) {
 TEST_F(BridgeSpeed, noPorts) {
   EXPECT_EQ(-1, net::bridge_link_speed("br0", root));
   EXPECT_EQ(-1, net::bridge_link_speed("missing", root));
+}
+
+// }}}
+
+// Wired link state {{{
+
+TEST(NetWiredConnected, ethtoolDecides) {
+  using net::wired_connected;
+  EXPECT_TRUE(wired_connected(1, 0, true, 0));
+  EXPECT_FALSE(wired_connected(0, 0, true, IFF_UP | IFF_RUNNING));
+  // operstate down (or unknown without unknown-as-up) wins over a link
+  EXPECT_FALSE(wired_connected(1, 0, false, IFF_UP | IFF_RUNNING));
+}
+
+TEST(NetWiredConnected, noLinkQueryUsesFlags) {
+  // WireGuard and dummy interfaces: no ETHTOOL_GLINK, operstate "unknown"
+  using net::wired_connected;
+  EXPECT_TRUE(wired_connected(-1, EOPNOTSUPP, false, IFF_UP | IFF_RUNNING));
+  EXPECT_FALSE(wired_connected(-1, EOPNOTSUPP, false, IFF_UP));
+  EXPECT_FALSE(wired_connected(-1, EOPNOTSUPP, false, IFF_RUNNING));
+  EXPECT_FALSE(wired_connected(-1, EOPNOTSUPP, false, 0));
+}
+
+TEST(NetWiredConnected, otherFailureIsDisconnected) {
+  // the interface went away between the checks
+  EXPECT_FALSE(net::wired_connected(-1, ENODEV, true, IFF_UP | IFF_RUNNING));
 }
 
 // }}}

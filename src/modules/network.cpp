@@ -40,17 +40,7 @@ namespace modules {
       throw module_error("Missing 'interface' or 'interface-type'");
     }
 
-    if (!net::is_interface_valid(m_interface)) {
-      throw module_error("Invalid network interface \"" + m_interface + "\"");
-    }
-
-    auto canonical = net::get_canonical_interface(m_interface);
-
-    if (canonical.second) {
-      m_log.info(
-          "%s: Replacing given interface '%s' with its canonical name '%s'", name(), m_interface, canonical.first);
-      m_interface = canonical.first;
-    }
+    m_configured_interface = m_interface;
 
     m_ping_nth_update = m_conf.get(name(), "ping-interval", m_ping_nth_update);
     m_udspeed_minwidth = m_conf.get(name(), "udspeed-minwidth", m_udspeed_minwidth);
@@ -97,19 +87,51 @@ namespace modules {
       }
     }
 
-    // Get an intstance of the network interface
-    if (net::is_wireless_interface(m_interface)) {
-      m_wireless = std::make_unique<net::wireless_network>(m_interface);
-      m_wireless->set_unknown_up(m_unknown_up);
-    } else {
-      m_wired = std::make_unique<net::wired_network>(m_interface);
-      m_wired->set_unknown_up(m_unknown_up);
-    };
+    // An interface that does not exist yet (a VPN tunnel, a USB adapter)
+    // shows as disconnected until it appears
+    if (!attach()) {
+      m_log.warn("%s: No network interface \"%s\" yet, showing it as disconnected until it appears", name(),
+          m_interface);
+    }
 
     // We only need to start the subthread if the packetloss animation is used
     if (m_animation_packetloss) {
       m_threads.emplace_back(thread(&network_module::subthread_routine, this));
     }
+  }
+
+  /**
+   * Open the interface if it exists: resolve its canonical name and create the
+   * wired or wireless adapter. False if it does not exist (yet).
+   */
+  bool network_module::attach() {
+    if (!net::is_interface_valid(m_configured_interface)) {
+      return false;
+    }
+    try {
+      auto canonical = net::get_canonical_interface(m_configured_interface);
+      if (canonical.second) {
+        m_log.info("%s: Replacing given interface '%s' with its canonical name '%s'", name(), m_configured_interface,
+            canonical.first);
+      }
+      m_interface = canonical.first;
+
+      if (net::is_wireless_interface(m_interface)) {
+        m_wireless = std::make_unique<net::wireless_network>(m_interface);
+        m_wireless->set_unknown_up(m_unknown_up);
+      } else {
+        m_wired = std::make_unique<net::wired_network>(m_interface);
+        m_wired->set_unknown_up(m_unknown_up);
+      }
+    } catch (const std::exception& err) {
+      // it went away again between the checks
+      m_log.warn("%s: Failed to open interface '%s' (%s)", name(), m_configured_interface, err.what());
+      m_wired.reset();
+      m_wireless.reset();
+      m_interface = m_configured_interface;
+      return false;
+    }
+    return true;
   }
 
   void network_module::teardown() {
@@ -118,6 +140,40 @@ namespace modules {
   }
 
   bool network_module::update() {
+    // Interfaces come and go (VPN tunnels, USB adapters) and can change type
+    // under the same name: drop the adapter when the interface disappears and
+    // open it again when it is back
+    if ((m_wired || m_wireless) && !net::is_interface_valid(m_interface)) {
+      m_log.notice("%s: Interface '%s' is gone", name(), m_interface);
+      m_wired.reset();
+      m_wireless.reset();
+      m_interface = m_configured_interface;
+    }
+    if (!m_wired && !m_wireless) {
+      if (!attach()) {
+        m_connected = false;
+        m_signal = 0;
+        m_quality = 0;
+        if (m_label[connection_state::DISCONNECTED]) {
+          auto& label = m_label[connection_state::DISCONNECTED];
+          label->reset_tokens();
+          label->replace_token("%ifname%", m_interface);
+          label->replace_token("%local_ip%", "N/A");
+          label->replace_token("%local_ip6%", "N/A");
+          label->replace_token("%mac%", "N/A");
+          for (auto token : {"%upspeed%", "%downspeed%", "%netspeed%"}) {
+            label->replace_token(token, net::format_speedrate(0, 1, m_udspeed_minwidth, m_udspeed_unit));
+          }
+          label->replace_token("%linkspeed%", "N/A");
+          label->replace_token_literal("%essid%", "");
+          label->replace_token("%signal%", "0");
+          label->replace_token("%quality%", "0");
+        }
+        return true;
+      }
+      m_log.notice("%s: Interface '%s' is back", name(), m_interface);
+    }
+
     net::network* network =
         m_wireless ? static_cast<net::network*>(m_wireless.get()) : static_cast<net::network*>(m_wired.get());
 

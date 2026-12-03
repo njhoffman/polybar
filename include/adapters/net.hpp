@@ -50,6 +50,17 @@ namespace net {
    */
   int bridge_link_speed(const string& bridge, const string& net_path = "/sys/class/net/");
 
+  /**
+   * Whether a wired interface is connected, from what the kernel reports.
+   *
+   * ethtool_link is ETHTOOL_GLINK's answer (1 link, 0 none), or -1 if the
+   * ioctl failed with ethtool_errno. state_up is the operstate check (always
+   * true for tun/tap). Drivers without a link query (WireGuard, dummy, some VPN
+   * drivers) fail it with EOPNOTSUPP and report operstate "unknown"; for them
+   * the interface's flags decide: up and running (`ip link`'s UP and LOWER_UP).
+   */
+  bool wired_connected(int ethtool_link, int ethtool_errno, bool state_up, unsigned int flags);
+
   DEFINE_ERROR(network_error);
 
   bool is_interface_valid(const string& ifname);

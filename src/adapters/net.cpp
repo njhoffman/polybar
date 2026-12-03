@@ -15,6 +15,7 @@
 #include <sys/types.h>
 
 #include <cassert>
+#include <cerrno>
 #include <cstdlib>
 #include <iomanip>
 #include <limits>
@@ -61,6 +62,13 @@ namespace net {
     }
 
     return NetType::ETHERNET;
+  }
+
+  bool wired_connected(int ethtool_link, int ethtool_errno, bool state_up, unsigned int flags) {
+    if (ethtool_link < 0) {
+      return ethtool_errno == EOPNOTSUPP && (flags & IFF_UP) != 0 && (flags & IFF_RUNNING) != 0;
+    }
+    return state_up && ethtool_link != 0;
   }
 
   bool is_interface_valid(const string& ifname) {
@@ -435,10 +443,6 @@ namespace net {
    * Check current connection state
    */
   bool wired_network::connected() const {
-    if (!m_tuntap && !network::test_interface()) {
-      return false;
-    }
-
     struct ethtool_value data {};
     struct ifreq request {};
 
@@ -447,11 +451,22 @@ namespace net {
     data.cmd = ETHTOOL_GLINK;
     request.ifr_data = reinterpret_cast<char*>(&data);
 
+    int link = 1;
+    int err = 0;
+    unsigned int flags = 0;
     if (ioctl(*m_socketfd, SIOCETHTOOL, &request) == -1) {
-      return false;
+      link = -1;
+      err = errno;
+      struct ifreq flags_request {};
+      strncpy(flags_request.ifr_name, m_interface.c_str(), IFNAMSIZ - 1);
+      if (ioctl(*m_socketfd, SIOCGIFFLAGS, &flags_request) != -1) {
+        flags = static_cast<unsigned short>(flags_request.ifr_flags);
+      }
+    } else {
+      link = data.data != 0 ? 1 : 0;
     }
 
-    return data.data != 0;
+    return wired_connected(link, err, link >= 0 && (m_tuntap || network::test_interface()), flags);
   }
 
   /**

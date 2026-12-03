@@ -25,6 +25,8 @@ namespace modules {
     void subthread_routine();
 
    private:
+    bool attach();
+
     static constexpr auto FORMAT_CONNECTED = "format-connected";
     static constexpr auto FORMAT_PACKETLOSS = "format-packetloss";
     static constexpr auto FORMAT_DISCONNECTED = "format-disconnected";
@@ -50,6 +52,8 @@ namespace modules {
     int m_quality{0};
     int m_counter{-1};  // -1 to ignore the first run
 
+    // as configured, and the interface's current (canonical) name
+    string m_configured_interface;
     string m_interface;
     int m_ping_nth_update{0};
     int m_udspeed_minwidth{0};
