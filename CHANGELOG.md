@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.34] - 2026-12-03
+### Fixed
+- `internal/network` (wireless, nl80211): after a disconnect, `%essid%` and `%signal%` kept the lost network's values instead of clearing (upstream [`#2805`](https://github.com/polybar/polybar/issues/2805)), and the module could go on reporting connected while the interface stayed up. A netlink socket also leaked each time connecting to it failed.
+
 ## [3.7.2-nh.33] - 2026-12-02
 ### Fixed
 - `internal/battery`: a battery that is plugged in but not charging shows `format-full`. A charge threshold (`status` reads `Not charging`) used to show as discharging, or low; so did a battery the kernel reports `Full` below `full-at`; and one that keeps reporting `Charging` at a rate of 0 at its threshold showed as charging forever (upstream PR [`#3157`](https://github.com/polybar/polybar/pull/3157), which would also have shown a discharging battery with a rate of 0 as full).
