@@ -37,6 +37,17 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.35] - 2026-12-03
+### Fixed
+- At startup, the bar could draw a module before its first update, from its defaults: a wireless `internal/network` module showed as disconnected, with `%essid%` and the like unreplaced, for about a second (in about a quarter of starts on the laptop here). A module now appears with its first real output.
+- `SpawnAsync.is_async` read an uninitialized exit status and failed under GCC 15 (the `gcc15` CI job).
+
+### Added
+- `bench/run.py --ab OTHER_BUILD` compares the micro benchmarks of two builds side by side (A B B A rounds, median B/A ratio per benchmark), where separate recorded runs drift by tens of percent. Micro benchmarks run pinned to one core (`--cpu`).
+
+### Changed
+- `bench/run.py` measures a bar's CPU time in nanoseconds over all its threads (schedstat) instead of 10 ms clock ticks, so the idle config no longer reads 0.
+
 ## [3.7.2-nh.34] - 2026-12-03
 ### Fixed
 - `internal/network` (wireless, nl80211): after a disconnect, `%essid%` and `%signal%` kept the lost network's values instead of clearing (upstream [`#2805`](https://github.com/polybar/polybar/issues/2805)), and the module could go on reporting connected while the interface stayed up. A netlink socket also leaked each time connecting to it failed.
