@@ -3,11 +3,19 @@
 
 Two layers:
   micro  every bench.* binary in BUILD/benchmarks (Google Benchmark), median of
-         --repetitions runs, in nanoseconds per iteration
+         --repetitions runs, in nanoseconds per iteration, pinned to one core
+         (--cpu, default the last one)
   e2e    BUILD/bin/polybar on each bench/configs/*.ini under its own Xvfb: CPU
-         time per second of wall time and peak RSS of the polybar process alone
-         (not its children), after a warm-up; ipc.ini also floods polybar-msg and
-         records the message round trip
+         time per second of wall time (summed over its threads from schedstat,
+         in ns) and peak RSS of the polybar process alone (not its children),
+         after a warm-up; ipc.ini also floods polybar-msg and records the
+         message round trip
+
+With --ab OTHER_BUILD it records nothing: it runs the micro benchmarks of BUILD
+(A) and OTHER_BUILD (B) in alternation, A B B A, for --rounds rounds on the
+pinned core and prints each benchmark's median time and the median of the
+per-round B/A ratios. Two builds measured side by side agree within a few
+percent where records taken at different times can differ by tens of percent.
 
 Measurements are only worth comparing on a quiet machine, so it first waits
 (up to --wait seconds) for the 1-minute load average per core to drop to
@@ -83,29 +91,102 @@ def parse_benchmark_json(data):
     return out
 
 
-def run_micro(build, repetitions):
-    results = {}
+def micro_binaries(build):
     binaries = sorted(glob.glob(os.path.join(build, "benchmarks", "bench.*")))
     if not binaries:
         raise SystemExit(f"bench: no bench.* binaries in {build}/benchmarks (build target all_benchmarks)")
-    for exe in binaries:
+    return binaries
+
+
+def pinned(cpu):
+    """preexec_fn that pins the child to one core, or None for no pinning."""
+    if cpu is None:
+        return None
+    return lambda: os.sched_setaffinity(0, {cpu})
+
+
+def run_micro_binary(exe, repetitions, cpu=None):
+    """{group/benchmark: ns} of one bench.* binary."""
+    proc = subprocess.run(
+        [exe, "--benchmark_format=json", f"--benchmark_repetitions={repetitions}",
+         "--benchmark_report_aggregates_only=true"],
+        check=True, capture_output=True, text=True, preexec_fn=pinned(cpu))
+    group = os.path.basename(exe)[len("bench."):]
+    return {f"{group}/{name}": ns for name, ns in parse_benchmark_json(json.loads(proc.stdout)).items()}
+
+
+def run_micro(build, repetitions, cpu=None):
+    results = {}
+    for exe in micro_binaries(build):
         log(f"micro: {os.path.basename(exe)}")
-        proc = subprocess.run(
-            [exe, "--benchmark_format=json", f"--benchmark_repetitions={repetitions}",
-             "--benchmark_report_aggregates_only=true"],
-            check=True, capture_output=True, text=True)
-        group = os.path.basename(exe)[len("bench."):]
-        for name, ns in parse_benchmark_json(json.loads(proc.stdout)).items():
-            results[f"{group}/{name}"] = ns
+        results.update(run_micro_binary(exe, repetitions, cpu))
     return results
+
+
+def ab_order(rounds):
+    """Which build goes first in each round: A B, B A, A B, ... (ABBA), so a
+    drift in machine speed falls on both alike."""
+    return [("a", "b") if r % 2 == 0 else ("b", "a") for r in range(rounds)]
+
+
+def ab_summary(times_a, times_b):
+    """times_x: {benchmark: [ns per round]}. Returns rows (name, median A,
+    median B, median of the per-round B/A ratios) for benchmarks in both."""
+    rows = []
+    for name in sorted(set(times_a) & set(times_b)):
+        ratios = [b / a for a, b in zip(times_a[name], times_b[name]) if a > 0]
+        rows.append((name, statistics.median(times_a[name]), statistics.median(times_b[name]),
+                     statistics.median(ratios) if ratios else float("nan")))
+    return rows
+
+
+def run_ab(build_a, build_b, rounds, repetitions, cpu, run=run_micro_binary, log=log):
+    """Micro benchmarks of two builds in alternation; returns ab_summary rows."""
+    bins_a = {os.path.basename(e): e for e in micro_binaries(build_a)}
+    bins_b = {os.path.basename(e): e for e in micro_binaries(build_b)}
+    only = sorted(set(bins_a) ^ set(bins_b))
+    if only:
+        log(f"ab: only in one build, skipped: {', '.join(only)}")
+    times = {"a": {}, "b": {}}
+    for r, order in enumerate(ab_order(rounds)):
+        log(f"ab: round {r + 1}/{rounds} ({' '.join(order).upper()})")
+        for exe in sorted(set(bins_a) & set(bins_b)):
+            for side in order:
+                for name, ns in run((bins_a if side == "a" else bins_b)[exe], repetitions, cpu).items():
+                    times[side].setdefault(name, []).append(ns)
+    return ab_summary(times["a"], times["b"])
+
+
+def format_ab(rows, label_a, label_b):
+    width = max([len(r[0]) for r in rows] + [len("benchmark")])
+    header = f"{'benchmark':<{width}}  {'A ns':>12}  {'B ns':>12}  {'B/A':>7}"
+    lines = [f"A = {label_a}", f"B = {label_b}", header, "-" * len(header)]
+    for name, a, b, ratio in rows:
+        lines.append(f"{name:<{width}}  {a:>12.1f}  {b:>12.1f}  {ratio:>7.3f}")
+    return "\n".join(lines)
 
 
 # --- e2e --------------------------------------------------------------------
 
 
-def proc_cpu_seconds(pid):
-    """utime + stime of pid itself (children excluded)."""
-    with open(f"/proc/{pid}/stat") as f:
+def proc_cpu_seconds(pid, proc="/proc"):
+    """CPU time of pid itself (children excluded), all its threads: the sum of
+    their schedstat run times (ns). utime + stime from stat count in clock ticks
+    (10 ms), too coarse for an idle bar; the process's own schedstat covers its
+    main thread only. A thread that exits between two readings drops out of the
+    sum; polybar's module threads live as long as the bar. Falls back to stat
+    without schedstat (CONFIG_SCHED_INFO off)."""
+    total, found = 0, False
+    for task in glob.glob(f"{proc}/{pid}/task/*/schedstat"):
+        try:
+            with open(task) as f:
+                total += int(f.read().split()[0])
+                found = True
+        except (OSError, ValueError, IndexError):
+            pass  # the thread exited
+    if found:
+        return total / 1e9
+    with open(f"{proc}/{pid}/stat") as f:
         fields = f.read().rsplit(")", 1)[1].split()
     ticks = os.sysconf("SC_CLK_TCK")
     return (int(fields[11]) + int(fields[12])) / ticks
@@ -182,7 +263,7 @@ def run_e2e_config(polybar, msg_bin, config, duration, warmup):
         else:
             time.sleep(duration)
         cpu1, t1 = proc_cpu_seconds(bar.pid), time.monotonic()
-        result["cpu_ms_per_s"] = round((cpu1 - cpu0) * 1000 / (t1 - t0), 3)
+        result["cpu_ms_per_s"] = round((cpu1 - cpu0) * 1000 / (t1 - t0), 4)
         result["peak_rss_kb"] = proc_peak_rss_kb(bar.pid)
         if bar.poll() is not None:
             raise SystemExit(f"bench: polybar exited during {name}; see {logfile.name}")
@@ -263,14 +344,28 @@ def main(argv=None):
     ap.add_argument("--commit", help="commit (default: git rev-parse HEAD)")
     ap.add_argument("--host", default=socket.gethostname().split(".")[0])
     ap.add_argument("--out", help="results file (default bench/results/<host>.jsonl)")
+    ap.add_argument("--cpu", type=int, default=(os.cpu_count() or 1) - 1,
+                    help="core the micro benchmarks run on (default the last); -1 for none")
+    ap.add_argument("--ab", metavar="OTHER_BUILD",
+                    help="compare the micro benchmarks of --build (A) and OTHER_BUILD (B); records nothing")
+    ap.add_argument("--rounds", type=int, default=6, help="--ab rounds (A B, then B A, ...)")
     args = ap.parse_args(argv)
 
     build = os.path.abspath(args.build)
+    cpu = None if args.cpu < 0 else args.cpu
     quiet, load_before = wait_for_quiet(args.max_load, args.wait)
     if not quiet and not args.force:
         log(f"load stayed at {load_before:.2f}/core (limit {args.max_load:.2f}); not measuring. "
             "Stop what is running, raise --max-load, or --force")
         return 2
+
+    if args.ab:
+        other = os.path.abspath(args.ab)
+        rows = run_ab(build, other, args.rounds, args.repetitions, cpu)
+        print(format_ab(rows, build, other))
+        log(f"load {load_before:.2f}/core before, {load_per_core():.2f}/core after"
+            + (f"; micro on core {cpu}" if cpu is not None else ""))
+        return 0
 
     record = {
         "rev": args.rev or describe_rev(),
@@ -284,7 +379,8 @@ def main(argv=None):
         "loaded": not quiet,
     }
     if args.only != "e2e":
-        record["micro"] = run_micro(build, args.repetitions)
+        record["micro"] = run_micro(build, args.repetitions, cpu)
+        record["micro_cpu"] = cpu
     if args.only != "micro":
         polybar = os.path.join(build, "bin", "polybar")
         msg_bin = os.path.join(build, "bin", "polybar-msg")

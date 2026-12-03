@@ -146,5 +146,74 @@ class Compare(unittest.TestCase):
                     sys.stdout = stdout
 
 
+class ProcCpuSeconds(unittest.TestCase):
+    def fake_proc(self, d, schedstats, stat=None):
+        for tid, line in schedstats.items():
+            os.makedirs(os.path.join(d, "42", "task", tid))
+            with open(os.path.join(d, "42", "task", tid, "schedstat"), "w") as f:
+                f.write(line)
+        if stat is not None:
+            os.makedirs(os.path.join(d, "42"), exist_ok=True)
+            with open(os.path.join(d, "42", "stat"), "w") as f:
+                f.write(stat)
+
+    def test_sums_every_thread_in_ns(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.fake_proc(d, {"42": "1500000 99 3\n", "43": "250 7 1\n", "44": "0 0 0\n"})
+            self.assertAlmostEqual(run.proc_cpu_seconds(42, proc=d), 0.00150025)
+
+    def test_unreadable_thread_is_skipped(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.fake_proc(d, {"42": "1000 0 0\n", "43": ""})
+            self.assertAlmostEqual(run.proc_cpu_seconds(42, proc=d), 1e-6)
+
+    def test_falls_back_to_stat_ticks(self):
+        with tempfile.TemporaryDirectory() as d:
+            # comm with a space and a ")" in it; utime 30, stime 20 ticks
+            fields = ["S"] + ["0"] * 10 + ["30", "20"] + ["0"] * 10
+            self.fake_proc(d, {}, stat="42 (a b) c) " + " ".join(fields) + "\n")
+            ticks = os.sysconf("SC_CLK_TCK")
+            self.assertAlmostEqual(run.proc_cpu_seconds(42, proc=d), 50 / ticks)
+
+
+class AbMode(unittest.TestCase):
+    def test_order_alternates_abba(self):
+        self.assertEqual(run.ab_order(4), [("a", "b"), ("b", "a"), ("a", "b"), ("b", "a")])
+
+    def test_summary_is_median_of_per_round_ratios(self):
+        # round 2 is slow for both: the per-round ratio stays 1.1 throughout
+        rows = run.ab_summary({"x": [100.0, 200.0, 100.0], "only_a": [1.0]},
+                              {"x": [110.0, 220.0, 110.0], "only_b": [1.0]})
+        self.assertEqual(len(rows), 1)
+        name, a, b, ratio = rows[0]
+        self.assertEqual((name, a, b), ("x", 100.0, 110.0))
+        self.assertAlmostEqual(ratio, 1.1)
+
+    def test_run_alternates_builds_and_skips_unshared_binaries(self):
+        with tempfile.TemporaryDirectory() as d:
+            for build, names in (("a", ["bench.p", "bench.q"]), ("b", ["bench.p"])):
+                os.makedirs(os.path.join(d, build, "benchmarks"))
+                for n in names:
+                    open(os.path.join(d, build, "benchmarks", n), "w").close()
+            calls, logs = [], []
+
+            def fake_run(exe, repetitions, cpu):
+                side = os.path.basename(os.path.dirname(os.path.dirname(exe)))
+                calls.append((side, cpu))
+                return {"p/BM": 100.0 if side == "a" else 90.0}
+
+            rows = run.run_ab(os.path.join(d, "a"), os.path.join(d, "b"), 2, 1, 3,
+                              run=fake_run, log=logs.append)
+            self.assertEqual(calls, [("a", 3), ("b", 3), ("b", 3), ("a", 3)])
+            self.assertTrue(any("bench.q" in m for m in logs))
+            self.assertEqual(rows, [("p/BM", 100.0, 90.0, 0.9)])
+
+    def test_format(self):
+        out = run.format_ab([("p/BM", 100.0, 90.0, 0.9)], "/a", "/b").splitlines()
+        self.assertEqual(out[:2], ["A = /a", "B = /b"])
+        self.assertIn("B/A", out[2])
+        self.assertTrue(out[4].startswith("p/BM") and out[4].endswith("0.900"))
+
+
 if __name__ == "__main__":
     unittest.main()

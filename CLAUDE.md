@@ -89,6 +89,11 @@ microbenchmarks plus Xvfb end-to-end configs and appends to
 `bench/results/<host>.jsonl` (committed); `bench/compare.py --host minerva`
 diffs two revisions. From charon, `bench/remote.sh minerva [--build-only]` copies
 the working tree to minerva and does the same there. Baseline: v3.7.2-nh.2.
+Recorded runs taken at different times drift by tens of percent on minerva;
+to judge a change, compare two builds side by side instead:
+`bench/run.py --build build/release --ab OTHER_BUILD` (micro only, A B B A
+rounds on one pinned core, prints the per-benchmark B/A ratio, records
+nothing). Even `--force` first waits `--wait` seconds (300) for a quiet machine.
 
 ## Conventions learned so far
 
