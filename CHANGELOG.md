@@ -37,6 +37,11 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.37] - 2026-12-03
+### Fixed
+- `internal/network` showed WireGuard (and other virtual) interfaces as disconnected while they were up, even with `unknown-as-up = true`: their drivers cannot report a link the usual way (ethtool). When they cannot, the interface's own up and running flags decide (`ip link`'s `UP` and `LOWER_UP`), without any setting.
+- An `internal/network` module whose interface did not exist when the bar started was disabled for the whole session ("Invalid network interface"). It now shows `format-disconnected` until the interface appears and follows it from then on; an interface that is deleted and created again (a VPN tunnel per connection, a USB adapter) is picked up again.
+
 ## [3.7.2-nh.36] - 2026-12-03
 ### Fixed
 - A module that prints an alignment tag for a section the bar already drew (`%{l}` from a module in `modules-center`, say) now adds to that section instead of drawing over it from its start. Before, the earlier modules in it disappeared and their click areas stayed where they had been, under the new content.
