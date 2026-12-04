@@ -51,6 +51,31 @@ namespace modules {
         }
       }
     }
+
+    /*
+     * A wait on the boot clock that another thread can end: a timerfd on
+     * CLOCK_BOOTTIME (absolute, so it fires on time after a resume) polled
+     * together with an eventfd that wake() writes. One wakeup per wait,
+     * where sleeping in slices on the steady clock woke once a second. A
+     * wake() before the wait starts is kept and ends the next wait at once.
+     * valid() is false if either descriptor could not be made.
+     */
+    class boot_timer {
+     public:
+      boot_timer();
+      ~boot_timer();
+      boot_timer(const boot_timer&) = delete;
+      boot_timer& operator=(const boot_timer&) = delete;
+
+      bool valid() const;
+      // waits until boottime() reaches deadline; true if wake() ended it
+      bool wait_until(chrono::nanoseconds deadline);
+      void wake();
+
+     private:
+      int m_timer{-1};
+      int m_event{-1};
+    };
   }  // namespace timer_util
 
   template <class Impl>
@@ -61,6 +86,14 @@ namespace modules {
     void start() override {
       this->module<Impl>::start();
       this->m_mainthread = thread(&timer_module::runner, this);
+    }
+
+    /**
+     * Ends the current wait (and the next one, if none is running).
+     */
+    void wakeup() {
+      m_timer.wake();
+      this->module<Impl>::wakeup();
     }
 
    protected:
@@ -102,14 +135,22 @@ namespace modules {
           // Wait until the next full interval on the wall clock (#3192). The
           // steady clock's epoch is the boot time, so aligning to it put the
           // updates anywhere within the interval: a date with interval = 60
-          // changed up to a minute late. The sleep itself runs on the steady
-          // clock, which wall-clock steps do not disturb, in slices of at most
-          // a second measured on the boot clock, so that a suspend does not
-          // leave the module stale for the rest of its interval.
+          // changed up to a minute late. The wait itself runs on the boot
+          // clock, which wall-clock steps do not disturb and which goes on
+          // during a suspend, so the module is not stale for the rest of its
+          // interval after a resume. Without a boot timer, sleep in slices of
+          // at most a second on the steady clock, checked on the boot clock.
           auto wait = timer_util::wait_for_next_tick(chrono::system_clock::now().time_since_epoch(),
               std::max<chrono::nanoseconds>(chrono::duration_cast<chrono::nanoseconds>(m_interval), 1ms), 20ms);
-          timer_util::wait_until(timer_util::boottime() + wait, 1s, timer_util::boottime,
-              [this](chrono::nanoseconds d) { return CAST_MOD(Impl)->sleep_until(chrono::steady_clock::now() + d); });
+          if (!this->running()) {
+            break;
+          }
+          if (m_timer.valid()) {
+            m_timer.wait_until(timer_util::boottime() + wait);
+          } else {
+            timer_util::wait_until(timer_util::boottime() + wait, 1s, timer_util::boottime,
+                [this](chrono::nanoseconds d) { return CAST_MOD(Impl)->sleep_until(chrono::steady_clock::now() + d); });
+          }
         }
       } catch (const exception& err) {
         CAST_MOD(Impl)->halt(err.what());
@@ -118,6 +159,7 @@ namespace modules {
 
    protected:
     interval_t m_interval{1.0};
+    timer_util::boot_timer m_timer;
   };
 }  // namespace modules
 

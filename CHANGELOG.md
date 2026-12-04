@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.40] - 2026-12-03
+### Changed
+- Timer modules (date, cpu, memory, network, ...) wake once per interval again: since nh.33 they woke every second, so that they would update right after a suspend. They now wait on a timer on the boot clock, which keeps running while the machine sleeps, so they update right after a resume without the extra wakeups (on the laptop here, a bar with three `interval = 60` modules went from 186 wakeups a minute to 5).
+
 ## [3.7.2-nh.39] - 2026-12-03
 ### Fixed
 - `internal/network`: a wireless interface re-created under the same name (a USB stick replugged, a driver reset on resume) stayed disconnected until the bar restarted. The module notices the new interface and opens it again.

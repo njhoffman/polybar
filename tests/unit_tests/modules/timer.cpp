@@ -1,5 +1,7 @@
 #include "modules/meta/timer_module.hpp"
 
+#include <thread>
+
 #include "common/test.hpp"
 
 using namespace polybar;
@@ -115,6 +117,48 @@ TEST(TimerWait, boottimeMoves) {
   auto a = timer_util::boottime();
   EXPECT_GT(a, 0ns);
   EXPECT_GE(timer_util::boottime(), a);
+}
+
+// }}}
+
+// The boot timer {{{
+
+TEST(BootTimer, waitsUntilTheDeadline) {
+  timer_util::boot_timer t;
+  ASSERT_TRUE(t.valid());
+  auto start = timer_util::boottime();
+  EXPECT_FALSE(t.wait_until(start + 50ms));
+  EXPECT_GE(timer_util::boottime(), start + 50ms);
+}
+
+TEST(BootTimer, pastDeadlineReturnsAtOnce) {
+  timer_util::boot_timer t;
+  auto start = timer_util::boottime();
+  EXPECT_FALSE(t.wait_until(start - 1s));
+  EXPECT_LT(timer_util::boottime(), start + 100ms);
+}
+
+TEST(BootTimer, wakeBeforeTheWaitIsKept) {
+  // stop() can wake the module before it starts waiting
+  timer_util::boot_timer t;
+  t.wake();
+  auto start = timer_util::boottime();
+  EXPECT_TRUE(t.wait_until(start + 10s));
+  EXPECT_LT(timer_util::boottime(), start + 1s);
+  // and is used up: the next wait runs to its deadline
+  EXPECT_FALSE(t.wait_until(timer_util::boottime() + 20ms));
+}
+
+TEST(BootTimer, wakeFromAnotherThread) {
+  timer_util::boot_timer t;
+  auto start = timer_util::boottime();
+  std::thread waker([&] {
+    std::this_thread::sleep_for(50ms);
+    t.wake();
+  });
+  EXPECT_TRUE(t.wait_until(start + 10s));
+  waker.join();
+  EXPECT_LT(timer_util::boottime(), start + 2s);
 }
 
 // }}}
