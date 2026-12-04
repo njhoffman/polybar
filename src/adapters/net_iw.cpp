@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include "adapters/net.hpp"
 
 #include "utils/file.hpp"
@@ -73,7 +75,7 @@ namespace net {
    * Query for ESSID
    */
   void wireless_network::query_essid(const int& socket_fd) {
-    char essid[IW_ESSID_MAX_SIZE + 1];
+    char essid[IW_ESSID_MAX_SIZE + 1]{};
 
     struct iwreq req {};
     req.u.essid.pointer = &essid;
@@ -81,7 +83,9 @@ namespace net {
     req.u.essid.flags = 0;
 
     if (iw_get_ext(socket_fd, m_interface.c_str(), SIOCGIWESSID, &req) != -1) {
-      m_essid = string{essid};
+      // not NUL-terminated: the length says how much is the SSID (which may
+      // itself hold a NUL)
+      m_essid = string(essid, std::min<size_t>(req.u.essid.length, IW_ESSID_MAX_SIZE));
     } else {
       m_essid.clear();
     }

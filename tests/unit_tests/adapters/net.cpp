@@ -7,6 +7,7 @@
 #include <cerrno>
 #include <cstdlib>
 #include <limits>
+#include <vector>
 
 #include "common/test.hpp"
 #include "utils/file.hpp"
@@ -118,6 +119,48 @@ TEST(NetWiredConnected, noLinkQueryUsesFlags) {
 TEST(NetWiredConnected, otherFailureIsDisconnected) {
   // the interface went away between the checks
   EXPECT_FALSE(net::wired_connected(-1, ENODEV, true, IFF_UP | IFF_RUNNING));
+}
+
+// }}}
+
+// SSID from the information elements {{{
+
+namespace {
+  string ssid(std::initializer_list<unsigned char> ies) {
+    std::vector<unsigned char> v(ies);
+    return net::ssid_from_ies(v.data(), v.size());
+  }
+}  // namespace
+
+TEST(NetSsid, punctuationIsKept) {
+  // upstream #739: the hotspot read as disconnected
+  string name = "'); DROP TABLES Connections; --";
+  std::vector<unsigned char> v{0, static_cast<unsigned char>(name.size())};
+  v.insert(v.end(), name.begin(), name.end());
+  v.insert(v.end(), {1, 2, 0x82, 0x84});  // supported rates follow
+  EXPECT_EQ(name, net::ssid_from_ies(v.data(), v.size()));
+}
+
+TEST(NetSsid, lastElement) {
+  // the SSID ending the list was dropped (an off-by-one)
+  EXPECT_EQ("ab", ssid({0, 2, 'a', 'b'}));
+}
+
+TEST(NetSsid, afterALongElement) {
+  // lengths above 127 read as negative through a signed char
+  std::vector<unsigned char> v{221, 200};
+  v.resize(202, 0x11);
+  v.insert(v.end(), {0, 1, 'x'});
+  EXPECT_EQ("x", net::ssid_from_ies(v.data(), v.size()));
+}
+
+TEST(NetSsid, noneOrTruncated) {
+  EXPECT_EQ("", ssid({}));
+  EXPECT_EQ("", ssid({1, 1, 0x82}));
+  EXPECT_EQ("", ssid({0, 5, 'a', 'b'}));
+  EXPECT_EQ("", ssid({0}));
+  // a hidden network: an empty SSID
+  EXPECT_EQ("", ssid({0, 0, 1, 1, 0x82}));
 }
 
 // }}}

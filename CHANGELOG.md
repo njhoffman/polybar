@@ -37,6 +37,11 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.38] - 2026-12-03
+### Fixed
+- The wireless network SSID parsing (nl80211) read element lengths as signed bytes and dropped an SSID that ended the element list. Neither shows up with a normal access point, where the SSID comes first; an SSID full of punctuation (upstream #739) was never the problem: it is read byte for byte and has shown as plain text since nh.17.
+- With the wireless-tools backend (`WITH_LIBNL=OFF`), `%essid%` could show garbage after the network name: the kernel does not NUL-terminate it. The reported length is used now.
+
 ## [3.7.2-nh.37] - 2026-12-03
 ### Fixed
 - `internal/network` showed WireGuard (and other virtual) interfaces as disconnected while they were up, even with `unknown-as-up = true`: their drivers cannot report a link the usual way (ethtool). When they cannot, the interface's own up and running flags decide (`ip link`'s `UP` and `LOWER_UP`), without any setting.

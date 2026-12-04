@@ -64,6 +64,23 @@ namespace net {
     return NetType::ETHERNET;
   }
 
+  string ssid_from_ies(const unsigned char* ies, size_t len) {
+    // Information Element ID from ieee80211.h
+    constexpr unsigned char WLAN_EID_SSID = 0;
+    size_t pos = 0;
+    while (pos + 2 <= len) {
+      const size_t data_len = ies[pos + 1];
+      if (pos + 2 + data_len > len) {
+        break;
+      }
+      if (ies[pos] == WLAN_EID_SSID) {
+        return string(reinterpret_cast<const char*>(ies + pos + 2), data_len);
+      }
+      pos += 2 + data_len;
+    }
+    return "";
+  }
+
   bool wired_connected(int ethtool_link, int ethtool_errno, bool state_up, unsigned int flags) {
     if (ethtool_link < 0) {
       return ethtool_errno == EOPNOTSUPP && (flags & IFF_UP) != 0 && (flags & IFF_RUNNING) != 0;

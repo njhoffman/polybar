@@ -176,26 +176,12 @@ namespace net {
     m_essid.clear();
 
     if (bss[NL80211_BSS_INFORMATION_ELEMENTS] != nullptr) {
-// Information Element ID from ieee80211.h
-#define WLAN_EID_SSID 0
-
-      auto ies = static_cast<char*>(nla_data(bss[NL80211_BSS_INFORMATION_ELEMENTS]));
-      auto ies_len = nla_len(bss[NL80211_BSS_INFORMATION_ELEMENTS]);
-      const auto hdr_len = 2;
-
-      while (ies_len > hdr_len && ies[0] != WLAN_EID_SSID) {
-        ies_len -= ies[1] + hdr_len;
-        ies += ies[1] + hdr_len;
-      }
-
-      if (ies_len > hdr_len && ies_len > ies[1] + hdr_len) {
-        auto essid_begin = ies + hdr_len;
-        auto essid_end = essid_begin + ies[1];
-
-        std::copy(essid_begin, essid_end, std::back_inserter(m_essid));
-      }
+      // unsigned: element lengths go up to 255 (#739)
+      m_essid = ssid_from_ies(static_cast<const unsigned char*>(nla_data(bss[NL80211_BSS_INFORMATION_ELEMENTS])),
+          nla_len(bss[NL80211_BSS_INFORMATION_ELEMENTS]));
     }
   }
+
 
   /**
    * Set frequency
