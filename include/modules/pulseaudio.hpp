@@ -18,6 +18,7 @@ namespace modules {
 
     void teardown();
     bool has_event();
+    void idle();
     bool update();
     string get_format() const;
     string get_output();
@@ -48,6 +49,13 @@ namespace modules {
     label_t m_label_volume;
     label_t m_label_muted;
 
+    /*
+     * Set by the sound server's thread (an event, a lost connection) and
+     * cleared by idle(), under m_sleeplock: the module sleeps until then rather
+     * than checking every 25 ms (40 wakeups a second). Before m_pulseaudio, so
+     * it outlives the adapter whose thread sets it.
+     */
+    bool m_event_pending{false};
     pulseaudio_t m_pulseaudio;
 
     int m_interval{5};

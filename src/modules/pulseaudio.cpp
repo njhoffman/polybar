@@ -30,7 +30,13 @@ namespace modules {
     m_reverse_scroll = m_conf.get(name(), "reverse-scroll", false);
 
     try {
-      m_pulseaudio = std::make_unique<pulseaudio>(m_log, move(sink_name), m_max_volume);
+      m_pulseaudio = std::make_unique<pulseaudio>(m_log, move(sink_name), m_max_volume, [this]() {
+        {
+          std::lock_guard<std::mutex> guard(m_sleeplock);
+          m_event_pending = true;
+        }
+        m_sleephandler.notify_all();
+      });
     } catch (const pulseaudio_error& err) {
       throw module_error(err.what());
     }
@@ -67,6 +73,17 @@ namespace modules {
       m_log.err("%s: %s", name(), e.what());
     }
     return false;
+  }
+
+  /*
+   * Sleep until the sound server's thread reports an event or a lost
+   * connection (or stop() wakes the module). The 1 s fallback paces reconnect
+   * attempts, which wait() answers by time, not by an event.
+   */
+  void pulseaudio_module::idle() {
+    std::unique_lock<std::mutex> lck(m_sleeplock);
+    m_sleephandler.wait_for(lck, 1s, [this]() { return m_event_pending || !running(); });
+    m_event_pending = false;
   }
 
   bool pulseaudio_module::update() {

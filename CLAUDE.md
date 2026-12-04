@@ -63,6 +63,7 @@ runs by hand:
 `tests/x11/script_pixmap_leak.sh POLYBAR [SECONDS]`,
 `tests/x11/xwindow_title_tags.sh POLYBAR` and
 `tests/x11/pulseaudio_reconnect.sh POLYBAR` (restarts the real sound server) and
+`tests/x11/pulseaudio_wakeups.sh POLYBAR` (sets the real volume for a moment) and
 `tests/x11/module_races.sh POLYBAR POLYBAR_MSG` (a `-fsanitize=thread` build in `build/tsan`, see the script) and
 `tests/x11/tray_clients.sh POLYBAR` (needs python3-gi) and
 `tests/x11/ipc_hook_hang.sh POLYBAR POLYBAR_MSG` and

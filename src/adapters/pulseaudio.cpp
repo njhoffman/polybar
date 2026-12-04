@@ -33,8 +33,8 @@ namespace {
  * Throws pulseaudio_error when the first connection fails. A connection lost
  * later is retried (see wait()).
  */
-pulseaudio::pulseaudio(const logger& logger, string&& sink_name, bool max_volume)
-    : m_log(logger), spec_s_name(sink_name) {
+pulseaudio::pulseaudio(const logger& logger, string&& sink_name, bool max_volume, std::function<void()> on_event)
+    : m_log(logger), m_on_event(move(on_event)), spec_s_name(sink_name) {
   m_max_volume = max_volume ? PA_VOLUME_UI_MAX : PA_VOLUME_NORM;
   connect();
 }
@@ -441,6 +441,9 @@ void pulseaudio::subscribe_callback(pa_context*, pa_subscription_event_type_t t,
       break;
   }
   pa_threaded_mainloop_signal(This->m_mainloop, 0);
+  if (This->m_on_event && !This->m_events.empty()) {
+    This->m_on_event();
+  }
 }
 
 /**
@@ -476,6 +479,9 @@ void pulseaudio::context_state_callback(pa_context* context, void* userdata) {
       if (This->m_connected.exchange(false)) {
         This->m_log.warn(
             "pulseaudio: connection to the sound server lost (%s)", pa_strerror(pa_context_errno(context)));
+        if (This->m_on_event) {
+          This->m_on_event();
+        }
       }
       // FALLTHRU
     case PA_CONTEXT_READY:

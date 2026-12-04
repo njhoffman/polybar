@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <functional>
 #include <mutex>
 #include <queue>
 
@@ -29,7 +30,13 @@ class pulseaudio {
   using queue = std::queue<evtype>;
 
  public:
-  explicit pulseaudio(const logger& logger, string&& sink_name, bool m_max_volume);
+  /*
+   * on_event runs on the mainloop thread whenever wait() may have become true:
+   * a subscribed event was queued, or the connection was lost. It must not
+   * call back into this object (the mainloop lock is held).
+   */
+  explicit pulseaudio(
+      const logger& logger, string&& sink_name, bool m_max_volume, std::function<void()> on_event = {});
   ~pulseaudio();
 
   pulseaudio(const pulseaudio& o) = delete;
@@ -70,6 +77,7 @@ class pulseaudio {
   void set_sink_volume(const char* what);
 
   const logger& m_log;
+  const std::function<void()> m_on_event;
 
   /**
    * Has context_state_callback signalled the mainloop during connection.

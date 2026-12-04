@@ -95,7 +95,8 @@ add_custom_target(check
 # They run one at a time: each starts its own Xvfb and measures timing. Build
 # polybar and polybar-msg first (`make all_x11_tests`).
 #
-# Left out: pulseaudio_reconnect.sh restarts the user's real sound server, and
+# Left out: pulseaudio_reconnect.sh restarts the user's real sound server and
+# pulseaudio_wakeups.sh sets its volume, and
 # module_races.sh and mpd_races.sh need a -fsanitize=thread build.
 if(BUILD_X11_TESTS)
   find_program(X11_TEST_XVFB Xvfb)

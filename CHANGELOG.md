@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.43] - 2026-12-04
+### Changed
+- `internal/pulseaudio` sleeps until the sound server reports a change (or a lost connection) instead of checking every 25 ms: an idle bar's module wakes about once a second rather than 40 times, and a volume change shows sooner (31 ms rather than 67 in the new `tests/x11/pulseaudio_wakeups.sh`).
+
 ## [3.7.2-nh.42] - 2026-12-04
 ### Added
 - `bench/modules.py`: the CPU cost of each module of the user's real bars, one module at a time (its own Xvfb with an i3, the session's environment, the real module definitions): polybar's own CPU, that of the scripts it starts, wakeups and spawned processes, minus an empty bar; appended to `bench/results/<host>-modules.jsonl` and compared with the previous record. First records on minerva for nh.41, with a new `bench/run.py` baseline.
