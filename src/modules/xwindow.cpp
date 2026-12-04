@@ -79,6 +79,13 @@ namespace modules {
       throw module_error("The WM does not list _NET_ACTIVE_WINDOW as a supported hint");
     }
 
+    m_pin_output = m_conf.get(name(), "pin-output", m_pin_output);
+    m_pin_show_last = m_conf.get(name(), "pin-show-last", m_pin_show_last);
+    if (m_pin_output) {
+      // the window last active here may close while another monitor is active
+      m_connection.ensure_event_mask(m_connection.root(), XCB_EVENT_MASK_PROPERTY_CHANGE);
+    }
+
     // Add formats and elements
     m_formatter->add(DEFAULT_FORMAT, TAG_LABEL, {TAG_LABEL});
 
@@ -96,6 +103,14 @@ namespace modules {
       reset_active_window();
       update();
     } else if (evt->atom == _NET_CURRENT_DESKTOP) {
+      reset_active_window();
+      update();
+    } else if (m_pin_output && evt->window == m_connection.root() &&
+               evt->atom == ewmh_util::initialize()->_NET_CLIENT_LIST) {
+      // a window opened or closed: the one shown here may be gone
+      if (!m_active || m_active->match(ewmh_util::get_active_window())) {
+        return;
+      }
       reset_active_window();
       update();
     } else if (evt->atom == _NET_WM_NAME || evt->atom == _NET_WM_VISIBLE_NAME || evt->atom == WM_NAME ||
@@ -122,9 +137,49 @@ namespace modules {
   /**
    * Update the currently active window and query its title
    */
+  /**
+   * The window whose title to show: the active one, or with pin-output the
+   * active one if it is on this bar's monitor, else (pin-show-last) the one
+   * last active here while it is still shown here
+   */
+  xcb_window_t xwindow_module::window_to_show() {
+    xcb_window_t active = ewmh_util::get_active_window();
+    if (!m_pin_output) {
+      return active;
+    }
+    if (active != XCB_NONE && shown_on_this_monitor(active)) {
+      m_last_here = active;
+      return active;
+    }
+    if (m_pin_show_last && m_last_here != XCB_NONE && shown_on_this_monitor(m_last_here)) {
+      return m_last_here;
+    }
+    m_last_here = XCB_NONE;
+    return XCB_NONE;
+  }
+
+  /**
+   * Whether the window is mapped and its center lies on this bar's monitor
+   */
+  bool xwindow_module::shown_on_this_monitor(xcb_window_t win) const {
+    try {
+      auto attrs = m_connection.get_window_attributes(win);
+      if (attrs->map_state != XCB_MAP_STATE_VIEWABLE) {
+        return false;
+      }
+      auto geom = m_connection.get_geometry(win);
+      auto center = m_connection.translate_coordinates(
+          win, m_connection.root(), static_cast<int16_t>(geom->width / 2), static_cast<int16_t>(geom->height / 2));
+      return m_bar.monitor && m_bar.monitor->contains(position{center->dst_x, center->dst_y});
+    } catch (const std::exception&) {
+      // the window is gone
+      return false;
+    }
+  }
+
   void xwindow_module::update() {
     if (!m_active) {
-      xcb_window_t win = ewmh_util::get_active_window();
+      xcb_window_t win = window_to_show();
       if (win != XCB_NONE) {
         m_active = make_unique<active_window>(m_connection, win);
       }

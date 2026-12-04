@@ -60,6 +60,14 @@ namespace randr_util {
   vector<monitor_t> get_monitors(connection& conn, bool connected_only = false, bool purge_clones = true);
   monitor_t match_monitor(vector<monitor_t> monitors, const string& name, bool exact_match);
 
+  /**
+   * Whether `mon` shows the current desktop: the viewport of that desktop
+   * (_NET_DESKTOP_VIEWPORT, the origin of the output showing it; i3 sets one
+   * per workspace) lies on the monitor. Without the data (a WM that sets no
+   * viewports, or fewer than desktops), true: every bar counts as active.
+   */
+  bool shows_current_desktop(const randr_output& mon, const vector<position>& viewports, unsigned int current);
+
   void get_backlight_range(connection& conn, const monitor_t& mon, backlight_values& dst);
   void get_backlight_value(connection& conn, const monitor_t& mon, backlight_values& dst);
 } // namespace randr_util

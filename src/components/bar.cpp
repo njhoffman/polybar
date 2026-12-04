@@ -19,6 +19,7 @@
 #include "x11/atoms.hpp"
 #include "x11/connection.hpp"
 #include "x11/ewmh.hpp"
+#include "x11/extensions/randr.hpp"
 #include "x11/extensions/all.hpp"
 #include "x11/icccm.hpp"
 #include "x11/legacy_tray_manager.hpp"
@@ -283,6 +284,15 @@ bar::bar(connection& conn, signal_emitter& emitter, const config& config, const 
   } else {
     m_opts.background = parse_or_throw_color("background", m_opts.background);
   }
+
+  // Inactive monitor styling
+  m_active_background = m_opts.background;
+  m_active_background_steps = m_opts.background_steps;
+  if (m_conf.has(bs, "inactive-background")) {
+    m_inactive_background = parse_or_throw_color("inactive-background", m_opts.background);
+  }
+  m_inactive_opacity = math_util::cap(m_conf.get(bs, "inactive-opacity", 1.0), 0.0, 1.0);
+  m_track_active = m_inactive_background.has_value() || m_inactive_opacity < 1.0;
 
   // Load foreground
   m_opts.foreground = parse_or_throw_color("foreground", m_opts.foreground);
@@ -714,7 +724,7 @@ void bar::handle(const evt::enter_notify&) {
   if (m_opts.dimmed) {
     m_dim_timer->start(25, 0, [this]() {
       m_opts.dimmed = false;
-      m_sig.emit(dim_window{1.0});
+      m_sig.emit(dim_window{window_opacity()});
     });
   } else if (m_dim_timer->is_active()) {
     m_dim_timer->stop();
@@ -733,7 +743,7 @@ void bar::handle(const evt::leave_notify&) {
     if (!m_opts.dimmed) {
       m_dim_timer->start(3000, 0, [this]() {
         m_opts.dimmed = true;
-        m_sig.emit(dim_window{double(m_opts.dimvalue)});
+        m_sig.emit(dim_window{window_opacity()});
       });
     }
   }
@@ -884,6 +894,55 @@ void bar::handle(const evt::property_notify& evt) {
   if (evt->window == m_opts.x_data.window && evt->atom == WM_STATE) {
     broadcast_visibility();
   }
+
+  if (m_track_active && evt->window == m_connection.root()) {
+    auto& ewmh = ewmh_util::initialize();
+    if (evt->atom == ewmh->_NET_CURRENT_DESKTOP || evt->atom == ewmh->_NET_DESKTOP_VIEWPORT) {
+      update_active_monitor(true);
+    }
+  }
+}
+
+/**
+ * Whether this bar's monitor shows the current desktop; on a change, switch
+ * between the normal and the inactive styling (and redraw if render).
+ */
+void bar::update_active_monitor(bool render) {
+  bool active = randr_util::shows_current_desktop(
+      *m_opts.monitor, ewmh_util::get_desktop_viewports(), ewmh_util::get_current_desktop());
+  if (active == m_monitor_active) {
+    return;
+  }
+  m_monitor_active = active;
+  m_log.trace("bar: monitor %s is %s", m_opts.monitor->name, active ? "active" : "inactive");
+
+  if (m_inactive_background) {
+    if (active) {
+      m_opts.background = m_active_background;
+      m_opts.background_steps = m_active_background_steps;
+    } else {
+      m_opts.background = *m_inactive_background;
+      m_opts.background_steps.clear();
+    }
+    if (render && !m_lastinput.empty()) {
+      parse(string{m_lastinput}, true);
+    }
+  }
+  if (m_inactive_opacity < 1.0) {
+    m_sig.emit(signals::ui::dim_window{window_opacity()});
+  }
+}
+
+/**
+ * The bar window's opacity: dim-value while dimmed, times inactive-opacity on
+ * an inactive monitor
+ */
+double bar::window_opacity() const {
+  double opacity = m_opts.dimmed ? m_opts.dimvalue : 1.0;
+  if (!m_monitor_active) {
+    opacity *= m_inactive_opacity;
+  }
+  return opacity;
 }
 
 void bar::handle(const evt::configure_notify& evt) {
@@ -914,6 +973,12 @@ void bar::start(const string& tray_module_name) {
   }
   m_connection.ensure_event_mask(m_opts.x_data.window, XCB_EVENT_MASK_STRUCTURE_NOTIFY);
 
+  // Follow the current desktop for the inactive monitor styling
+  if (m_track_active) {
+    m_connection.ensure_event_mask(m_connection.root(), XCB_EVENT_MASK_PROPERTY_CHANGE);
+    update_active_monitor(false);
+  }
+
   m_log.info("Bar window: %s", m_connection.id(m_opts.x_data.window));
 
   map_window();
@@ -938,7 +1003,8 @@ void bar::start(const string& tray_module_name) {
 }
 
 bool bar::on(const signals::ui::dim_window& sig) {
-  m_opts.dimmed = sig.cast() != 1.0;
+  // m_opts.dimmed is set where dimming starts and ends: the opacity may also
+  // be below 1 for an inactive monitor
   ewmh_util::set_wm_window_opacity(m_opts.x_data.window, sig.cast() * 0xFFFFFFFF);
   return false;
 }

@@ -106,6 +106,9 @@ vector<position> get_desktop_viewports(int screen) {
       viewports.emplace_back(position{
           static_cast<short int>(reply.desktop_viewport[n].x), static_cast<short int>(reply.desktop_viewport[n].y)});
     }
+    // the reply owns a malloc'd copy of the property; the bar reads it on
+    // every desktop change (inactive monitor styling), xworkspaces too
+    xcb_ewmh_get_desktop_viewport_reply_wipe(&reply);
   }
   return viewports;
 }

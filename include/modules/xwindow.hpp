@@ -45,6 +45,8 @@ namespace modules {
     void handle(const evt::property_notify& evt) override;
 
     void reset_active_window();
+    xcb_window_t window_to_show();
+    bool shown_on_this_monitor(xcb_window_t win) const;
 
    private:
     static constexpr const char* TAG_LABEL{"<label>"};
@@ -53,6 +55,15 @@ namespace modules {
     unique_ptr<active_window> m_active;
     map<state, label_t> m_statelabels;
     label_t m_label;
+
+    /*
+     * pin-output: show the active window only if it is on this bar's monitor;
+     * pin-show-last: otherwise the window last active on it, while it is
+     * still shown there (else label-empty)
+     */
+    bool m_pin_output{false};
+    bool m_pin_show_last{false};
+    xcb_window_t m_last_here{XCB_NONE};
   };
 } // namespace modules
 

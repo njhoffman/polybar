@@ -59,6 +59,13 @@ bool randr_output::equals(const randr_output& o) const {
 }
 
 namespace randr_util {
+  bool shows_current_desktop(const randr_output& mon, const vector<position>& viewports, unsigned int current) {
+    if (current >= viewports.size()) {
+      return true;
+    }
+    return mon.contains(viewports[current]);
+  }
+
   /**
    * XRandR version
    */

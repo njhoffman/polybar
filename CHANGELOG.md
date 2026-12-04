@@ -37,6 +37,14 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.41] - 2026-12-04
+### Added
+- Bar settings `inactive-background` and `inactive-opacity` for multi-monitor setups: a bar whose monitor is not the active one (the monitor showing the current desktop, i3's focused workspace) uses `inactive-background` as its background (`#00000000` for transparent, with a compositor) and/or is drawn at `inactive-opacity` (0.0-1.0, the whole bar, module backgrounds included; needs a compositor). It switches back as soon as its monitor is active again. Works with any WM that sets `_NET_CURRENT_DESKTOP` and `_NET_DESKTOP_VIEWPORT`; without them every bar stays active. `inactive-opacity` combines with `dim-value`.
+- `internal/xwindow`: `pin-output = true` shows a window's title only on the bar of the monitor it is on; with `pin-show-last = true` the bar of an inactive monitor keeps the title of the window last active there while it is still shown there (otherwise `label-empty`). Based on upstream PR #1122, reworked: a window belongs to the monitor its center is on, so it works however workspaces are spread over the monitors.
+
+### Fixed
+- Reading `_NET_DESKTOP_VIEWPORT` leaked the reply (xworkspaces read it on every desktop change).
+
 ## [3.7.2-nh.40] - 2026-12-03
 ### Changed
 - Timer modules (date, cpu, memory, network, ...) wake once per interval again: since nh.33 they woke every second, so that they would update right after a suspend. They now wait on a timer on the boot clock, which keeps running while the machine sleeps, so they update right after a resume without the extra wakeups (on the laptop here, a bar with three `interval = 60` modules went from 186 wakeups a minute to 5).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""xprops.py supported | active WIN | mask WIN | pixmaps WIN | bar | window TITLE | wallpaper | pixel X Y"""
+"""xprops.py supported | active WIN | mask WIN | pixmaps WIN | bar | window TITLE [X Y] | wallpaper | pixel X Y | desktop N | viewports X Y... | opacity WIN"""
 import sys
 import time
 from Xlib import X, Xatom, display
@@ -8,7 +8,17 @@ d = display.Display()
 root = d.screen().root
 cmd = sys.argv[1]
 if cmd == "supported":
-    root.change_property(d.intern_atom("_NET_SUPPORTED"), Xatom.ATOM, 32, [d.intern_atom("_NET_ACTIVE_WINDOW")])
+    hints = ["_NET_ACTIVE_WINDOW", "_NET_CURRENT_DESKTOP", "_NET_DESKTOP_VIEWPORT", "_NET_CLIENT_LIST"]
+    root.change_property(d.intern_atom("_NET_SUPPORTED"), Xatom.ATOM, 32, [d.intern_atom(h) for h in hints])
+elif cmd == "desktop":
+    root.change_property(d.intern_atom("_NET_CURRENT_DESKTOP"), Xatom.CARDINAL, 32, [int(sys.argv[2])])
+elif cmd == "viewports":
+    # one x y pair per desktop, as i3 sets them (the origin of its output)
+    root.change_property(d.intern_atom("_NET_DESKTOP_VIEWPORT"), Xatom.CARDINAL, 32, [int(v) for v in sys.argv[2:]])
+elif cmd == "opacity":
+    prop = d.create_resource_object("window", int(sys.argv[2], 0)).get_full_property(
+        d.intern_atom("_NET_WM_WINDOW_OPACITY"), Xatom.CARDINAL)
+    print(f"{prop.value[0] / 0xFFFFFFFF:.2f}" if prop else "unset")
 elif cmd == "active":
     root.change_property(d.intern_atom("_NET_ACTIVE_WINDOW"), Xatom.WINDOW, 32, [int(sys.argv[2], 0)])
 elif cmd == "mask":
@@ -44,7 +54,8 @@ elif cmd == "pixel":
     print(f"{r:02x}{g:02x}{b:02x}")
 elif cmd == "window":
     # map a window titled TITLE (_NET_WM_NAME and WM_NAME), print its id, keep it until killed
-    w = root.create_window(500, 300, 100, 100, 0, d.screen().root_depth, X.InputOutput, X.CopyFromParent)
+    x, y = (int(sys.argv[3]), int(sys.argv[4])) if len(sys.argv) > 4 else (500, 300)
+    w = root.create_window(x, y, 100, 100, 0, d.screen().root_depth, X.InputOutput, X.CopyFromParent)
     title = sys.argv[2].encode()
     w.change_property(d.intern_atom("_NET_WM_NAME"), d.intern_atom("UTF8_STRING"), 8, title)
     w.change_property(Xatom.WM_NAME, Xatom.STRING, 8, title)

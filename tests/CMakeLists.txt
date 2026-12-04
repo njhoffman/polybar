@@ -78,6 +78,7 @@ add_unit_test(modules/fs)
 add_unit_test(modules/memory)
 add_unit_test(modules/timer)
 add_unit_test(adapters/net)
+add_unit_test(x11/randr)
 
 # Run make check to build and run all unit tests
 add_custom_target(check
@@ -163,5 +164,6 @@ if(BUILD_X11_TESTS)
   add_x11_test(reload_clicks.sh NEEDS xdotool xrandr ARGS ${polybar_bin} 2)
   add_x11_test(alignment_reentry.sh NEEDS xdotool xlib ARGS ${polybar_bin})
   add_x11_test(network_missing_iface.sh ARGS ${polybar_bin})
+  add_x11_test(active_monitor.sh NEEDS xrandr xlib ARGS ${polybar_bin})
 endif()
 # }}}

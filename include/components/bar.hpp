@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdlib>
+#include <optional>
 #include <set>
 
 #include "common.hpp"
@@ -64,6 +65,9 @@ class bar : public xpp::event::sink<evt::button_press, evt::expose, evt::propert
 
   void map_window();
 
+  void update_active_monitor(bool render);
+  double window_opacity() const;
+
   void trigger_click(mousebtn btn, int pos);
 
   void handle(const evt::client_message& evt) override;
@@ -107,6 +111,18 @@ class bar : public xpp::event::sink<evt::button_press, evt::expose, evt::propert
   string m_cursor{};
 
   string m_lastinput{};
+
+  /*
+   * Styling for a bar whose monitor is not the active one (the one showing
+   * the current desktop): inactive-background and inactive-opacity. Tracked
+   * only when either is set.
+   */
+  bool m_track_active{false};
+  bool m_monitor_active{true};
+  rgba m_active_background{};
+  vector<rgba> m_active_background_steps{};
+  std::optional<rgba> m_inactive_background{};
+  double m_inactive_opacity{1.0};
   std::set<mousebtn> m_dblclicks;
 
   eventloop::timer_handle_t m_leftclick_timer{m_loop.handle<eventloop::TimerHandle>()};
