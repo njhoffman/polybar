@@ -51,6 +51,13 @@ namespace net {
   int bridge_link_speed(const string& bridge, const string& net_path = "/sys/class/net/");
 
   /**
+   * The SSID in a list of 802.11 information elements (each one ID byte, one
+   * length byte and the data): the bytes of the first SSID element, as they
+   * are, or "" if there is none or it runs past the end of the list.
+   */
+  string ssid_from_ies(const unsigned char* ies, size_t len);
+
+  /**
    * Whether a wired interface is connected, from what the kernel reports.
    *
    * ethtool_link is ETHTOOL_GLINK's answer (1 link, 0 none), or -1 if the
@@ -59,13 +66,6 @@ namespace net {
    * drivers) fail it with EOPNOTSUPP and report operstate "unknown"; for them
    * the interface's flags decide: up and running (`ip link`'s UP and LOWER_UP).
    */
-  /**
-   * The SSID in a list of 802.11 information elements (each one ID byte, one
-   * length byte and the data): the bytes of the first SSID element, as they
-   * are, or "" if there is none or it runs past the end of the list.
-   */
-  string ssid_from_ies(const unsigned char* ies, size_t len);
-
   bool wired_connected(int ethtool_link, int ethtool_errno, bool state_up, unsigned int flags);
 
   DEFINE_ERROR(network_error);

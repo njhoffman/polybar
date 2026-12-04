@@ -115,7 +115,7 @@ bool config::has(const string& section, const string& key) const {
 }
 
 /**
- * Set parameter value
+ * The keys of a section, sorted (none if there is no such section)
  */
 vector<string> config::keys(const string& section) const {
   vector<string> keys;
@@ -129,6 +129,9 @@ vector<string> config::keys(const string& section) const {
   return keys;
 }
 
+/**
+ * Set parameter value
+ */
 void config::set(const string& section, const string& key, string&& value) {
   auto it = m_sections.find(section);
   if (it == m_sections.end()) {

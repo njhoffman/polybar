@@ -55,6 +55,11 @@ namespace modules {
     // as configured, and the interface's current (canonical) name
     string m_configured_interface;
     string m_interface;
+    // the interface's index when opened: a re-created interface (a replugged
+    // USB adapter, a driver reset on resume) keeps its name but gets a new one
+    unsigned int m_ifindex{0};
+    // the last warning that the interface is missing
+    chrono::steady_clock::time_point m_missing_warned{};
     int m_ping_nth_update{0};
     int m_udspeed_minwidth{0};
     bool m_accumulate{false};

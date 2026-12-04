@@ -92,6 +92,7 @@ namespace modules {
     if (!attach()) {
       m_log.warn("%s: No network interface \"%s\" yet, showing it as disconnected until it appears", name(),
           m_interface);
+      m_missing_warned = chrono::steady_clock::now();
     }
 
     // We only need to start the subthread if the packetloss animation is used
@@ -115,6 +116,7 @@ namespace modules {
             canonical.first);
       }
       m_interface = canonical.first;
+      m_ifindex = if_nametoindex(m_interface.c_str());
 
       if (net::is_wireless_interface(m_interface)) {
         m_wireless = std::make_unique<net::wireless_network>(m_interface);
@@ -143,14 +145,20 @@ namespace modules {
     // Interfaces come and go (VPN tunnels, USB adapters) and can change type
     // under the same name: drop the adapter when the interface disappears and
     // open it again when it is back
-    if ((m_wired || m_wireless) && !net::is_interface_valid(m_interface)) {
-      m_log.notice("%s: Interface '%s' is gone", name(), m_interface);
+    if ((m_wired || m_wireless) && if_nametoindex(m_interface.c_str()) != m_ifindex) {
+      m_log.notice("%s: Interface '%s' is gone or was re-created", name(), m_interface);
       m_wired.reset();
       m_wireless.reset();
       m_interface = m_configured_interface;
     }
     if (!m_wired && !m_wireless) {
       if (!attach()) {
+        // still missing: say so now and then, as a misspelled name looks the same
+        auto now = chrono::steady_clock::now();
+        if (now - m_missing_warned >= 60s) {
+          m_log.warn("%s: Network interface \"%s\" still does not exist", name(), m_interface);
+          m_missing_warned = now;
+        }
         m_connected = false;
         m_signal = 0;
         m_quality = 0;
@@ -171,7 +179,7 @@ namespace modules {
         }
         return true;
       }
-      m_log.notice("%s: Interface '%s' is back", name(), m_interface);
+      m_log.notice("%s: Interface '%s' is there (again)", name(), m_interface);
     }
 
     net::network* network =
