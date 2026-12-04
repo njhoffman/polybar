@@ -37,6 +37,24 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.44] - 2026-12-04
+### Added
+- `<animation-NAME>` in any format of any module: frames `animation-NAME-0`, `animation-NAME-1`, ... (labels, with `animation-NAME-foreground` and the like as for other animations) and `animation-NAME-framerate` in milliseconds (default 1000). The animation moves only while the format being shown contains it, so one in `format-warn` blinks only while the warning lasts, and at its own framerate, faster than the module's `interval` if wanted. Each frame redraws the bar (about 0.7 ms on a 1920 px bar with 12 modules), so keep fast ones few.
+  ```ini
+  [module/cpu]
+  format-warn = <animation-alert> <label-warn>
+  animation-alert-0 = !
+  animation-alert-1 = " "
+  animation-alert-framerate = 150
+  ```
+
+### Changed
+- `internal/battery` and `internal/network` animations run on one animation thread per module, shared with the generic ones.
+- An `animation-*-framerate` of 0 or less is a config error; it made the animation thread spin.
+
+### Fixed
+- Stopping `internal/battery` or `internal/network` with an animation waited up to one frame: their animation threads could not be woken.
+
 ## [3.7.2-nh.43] - 2026-12-04
 ### Changed
 - `internal/pulseaudio` sleeps until the sound server reports a change (or a lost connection) instead of checking every 25 ms: an idle bar's module wakes about once a second rather than 40 times, and a volume change shows sooner (31 ms rather than 67 in the new `tests/x11/pulseaudio_wakeups.sh`).
