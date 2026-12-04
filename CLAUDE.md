@@ -7,8 +7,8 @@ item); history: `CHANGELOG.md` (fork releases sit between upstream's
 ## Where to work
 
 - minerva (desktop, 12 cores): `~/ghq/github.com/njhoffman/polybar`. Quiet enough
-  to build and benchmark locally. `~/git/polybar` there is an old *upstream*
-  clone, not this fork.
+  to build and benchmark locally. `~/git/polybar` links to it (the old
+  upstream clone at `~/ghq/github.com/polybar/polybar` was removed 2026-12-04).
 - charon (laptop, 8 cores): `~/ghq/github.com/polybar/polybar` (`~/git/polybar`
   links to it). Usually loaded by other sessions; build there only at `nice 19`
   and never benchmark there. Its `~/.local/bin/python3.14` (uv) has no
@@ -29,9 +29,13 @@ item); history: `CHANGELOG.md` (fork releases sit between upstream's
   tags; check `git ls-remote --tags origin` afterwards. Fetch upstream with
   `--no-tags` (e.g. `git fetch upstream pull/NNNN/head:pr-NNNN --no-tags`).
 - After a push the user asked for: `gh release create vX --verify-tag --title
-  "polybar X" --notes-file <that CHANGELOG section>` for each new tag.
-- GitHub Actions has never run on the fork (probably needs enabling once in the
-  Actions tab); CI changes cannot be checked by pushing yet.
+  "polybar X" --notes-file <that CHANGELOG section>` for each new tag. The
+  Release Workflow (`.github/workflows/release.yml`) then attaches the source
+  tarball and puts a Download section (with its sha256) above the notes; do
+  not write one yourself.
+- GitHub Actions runs on the fork: CI (`ci.yml`) on every pushed branch and
+  tag, so a push checks CI changes; `gh run list -R njhoffman/polybar` shows
+  the runs.
 
 ## Build and test
 
@@ -50,7 +54,13 @@ python3 -m unittest bench/test_bench.py   # benchmark harness tests
 ```
 
 Install the user's own build with the shell recipe (`~/.shell`):
-`RECIPE_YES=1 recipe install polybar` builds the fork's master into `~/.local`.
+`recipe install polybar -f -y` builds the fork's master into `~/.local`: that is
+`origin/master`, so a release not pushed yet needs `POLYBAR_REF=vX` (a local
+tag resolves). `-y` skips the front end's question, which otherwise needs a
+terminal (`RECIPE_YES=1` alone only skips the recipe's own). Running bars keep
+the old binary until relaunched; from a session without the bars' environment,
+`i3-msg 'exec --no-startup-id ~/.config/polybar/launch.sh'` (one argument, or
+i3-msg takes `--no-startup-id` as its own) starts them as i3 does at login.
 
 ### X11 checks (Xvfb)
 

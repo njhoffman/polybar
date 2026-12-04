@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.45] - 2026-12-04
+### Changed
+- Development notes only (`CLAUDE.md`), no change to polybar: GitHub Actions does run on the fork (CI on every push, the Release Workflow on a published release); `~/git/polybar` on minerva links to the fork; installing with the recipe builds `origin/master`, so an unpushed release needs `POLYBAR_REF`, and the bars are relaunched through i3.
+
 ## [3.7.2-nh.44] - 2026-12-04
 ### Added
 - `<animation-NAME>` in any format of any module: frames `animation-NAME-0`, `animation-NAME-1`, ... (labels, with `animation-NAME-foreground` and the like as for other animations) and `animation-NAME-framerate` in milliseconds (default 1000). The animation moves only while the format being shown contains it, so one in `format-warn` blinks only while the warning lasts, and at its own framerate, faster than the module's `interval` if wanted. Each frame redraws the bar (about 0.7 ms on a 1920 px bar with 12 modules), so keep fast ones few.
