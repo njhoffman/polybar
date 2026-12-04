@@ -37,6 +37,14 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.39] - 2026-12-03
+### Fixed
+- `internal/network`: a wireless interface re-created under the same name (a USB stick replugged, a driver reset on resume) stayed disconnected until the bar restarted. The module notices the new interface and opens it again.
+- `internal/battery`: plugged in but not gaining charge ("Not charging", or "Charging" at a rate of 0) showed `format-full` at any charge, hiding a low battery behind a weak charger or a heat hold. At or below `low-at` it now shows `format-low`. A charging rate of 0 counts as full only once it has lasted a minute with the charge not rising, so a charger just plugged in, or a driver that always reports 0, shows charging; a charge limit (a laptop that stops at 80%) still shows full after that minute.
+
+### Changed
+- `internal/network`: since nh.37 an interface that does not exist is shown as disconnected instead of disabling the module, so a misspelled `interface` no longer stops the bar from starting. The warning about it now repeats once a minute while the interface is missing.
+
 ## [3.7.2-nh.38] - 2026-12-03
 ### Fixed
 - The wireless network SSID parsing (nl80211) read element lengths as signed bytes and dropped an SSID that ended the element list. Neither shows up with a normal access point, where the SSID comes first; an SSID full of punctuation (upstream #739) was never the problem: it is read byte for byte and has shown as plain text since nh.17.
