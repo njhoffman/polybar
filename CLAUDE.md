@@ -91,12 +91,21 @@ fail. Pitfalls found the hard way:
 microbenchmarks plus Xvfb end-to-end configs and appends to
 `bench/results/<host>.jsonl` (committed); `bench/compare.py --host minerva`
 diffs two revisions. From charon, `bench/remote.sh minerva [--build-only]` copies
-the working tree to minerva and does the same there. Baseline: v3.7.2-nh.2.
+the working tree to minerva and does the same there. Baseline: v3.7.2-nh.41 (2026-12-04; nh.2 before).
 Recorded runs taken at different times drift by tens of percent on minerva;
 to judge a change, compare two builds side by side instead:
 `bench/run.py --build build/release --ab OTHER_BUILD` (micro only, A B B A
 rounds on one pinned core, prints the per-benchmark B/A ratio, records
 nothing). Even `--force` first waits `--wait` seconds (300) for a quiet machine.
+
+`bench/modules.py` (run on the machine whose bars it measures, from its
+session) measures each module of the user's real bars alone: a wrapper config
+includes `~/.config/polybar/config.ini` and inherits the real bar, on its own
+Xvfb with an i3, with a running bar's environment; it reports the polybar
+process's CPU, its children's (scripts), wakeups and spawned processes per
+module, minus an empty bar, appends to `bench/results/<host>-modules.jsonl` and
+compares with the previous record. 60 s per module (`--duration`), ~30 min for
+both bars; `--only NAME...` for a few.
 
 ## Conventions learned so far
 

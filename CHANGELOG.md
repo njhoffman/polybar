@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.42] - 2026-12-04
+### Added
+- `bench/modules.py`: the CPU cost of each module of the user's real bars, one module at a time (its own Xvfb with an i3, the session's environment, the real module definitions): polybar's own CPU, that of the scripts it starts, wakeups and spawned processes, minus an empty bar; appended to `bench/results/<host>-modules.jsonl` and compared with the previous record. First records on minerva for nh.41, with a new `bench/run.py` baseline.
+
 ## [3.7.2-nh.41] - 2026-12-04
 ### Added
 - Bar settings `inactive-background` and `inactive-opacity` for multi-monitor setups: a bar whose monitor is not the active one (the monitor showing the current desktop, i3's focused workspace) uses `inactive-background` as its background (`#00000000` for transparent, with a compositor) and/or is drawn at `inactive-opacity` (0.0-1.0, the whole bar, module backgrounds included; needs a compositor). It switches back as soon as its monitor is active again. Works with any WM that sets `_NET_CURRENT_DESKTOP` and `_NET_DESKTOP_VIEWPORT`; without them every bar stays active. `inactive-opacity` combines with `dim-value`.

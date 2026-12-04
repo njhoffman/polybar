@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for bench/run.py and bench/compare.py (no polybar build needed).
+"""Tests for bench/run.py, bench/compare.py and bench/modules.py (no polybar build needed).
 
   python3 -m unittest bench/test_bench.py
 """
@@ -13,6 +13,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import compare  # noqa: E402
+import modules  # noqa: E402
 import run  # noqa: E402
 
 
@@ -214,6 +215,83 @@ class AbMode(unittest.TestCase):
         self.assertIn("B/A", out[2])
         self.assertTrue(out[4].startswith("p/BM") and out[4].endswith("0.900"))
 
+
+
+# --- modules.py -------------------------------------------------------------
+
+
+class ChildrenCpu(unittest.TestCase):
+    def test_reaped_and_live(self):
+        before = {"reaped": 1.0, "live": {10: 0.5}}
+        after = {"reaped": 1.3, "live": {10: 0.7, 11: 0.1}}
+        # 0.3 reaped since, 0.2 more by 10, 0.1 by the new 11
+        self.assertAlmostEqual(0.6, modules.children_cpu(before, after))
+
+    def test_reaped_during_the_window_is_not_counted_twice(self):
+        # 10 had used 0.5 before; reaped with its whole 0.8, of which 0.3 is new
+        before = {"reaped": 0.0, "live": {10: 0.5}}
+        after = {"reaped": 0.8, "live": {}}
+        self.assertAlmostEqual(0.3, modules.children_cpu(before, after))
+
+    def test_never_negative(self):
+        # a process reaped by something other than the bar (reparented)
+        self.assertEqual(0.0, modules.children_cpu({"reaped": 0.0, "live": {10: 0.5}}, {"reaped": 0.0, "live": {}}))
+
+
+class Descendants(unittest.TestCase):
+    def test_tree_from_proc(self):
+        with tempfile.TemporaryDirectory() as proc:
+            for pid, ppid in ((1, 0), (100, 1), (101, 100), (102, 101), (200, 1)):
+                os.makedirs(f"{proc}/{pid}")
+                with open(f"{proc}/{pid}/stat", "w") as f:
+                    f.write(f"{pid} (x y) S {ppid} " + " ".join(["0"] * 40) + "\n")
+            self.assertEqual([101, 102], sorted(modules.descendants(100, proc)))
+            self.assertEqual([], modules.descendants(200, proc))
+
+
+class WrapperConfig(unittest.TestCase):
+    def test_includes_and_inherits(self):
+        text = modules.wrapper_config("/c/config.ini", "top", ["cpu"])
+        self.assertIn("include-file = /c/config.ini\n", text)
+        self.assertIn("[bar/bench-module]\ninherit = bar/top\nmodules-left = cpu\n", text)
+        self.assertIn("modules-center =\nmodules-right =\n", text)
+
+    def test_empty_module(self):
+        text = modules.empty_module_config("/c/config.ini", "top")
+        self.assertIn("modules-left = bench-empty", text)
+        self.assertIn("[module/bench-empty]\ntype = custom/text", text)
+
+
+class ModuleDisabled(unittest.TestCase):
+    def test_reason(self):
+        log = 'polybar|warn: x\npolybar|error: Disabling module "i3" (reason: Could not find i3 socket)\n'
+        self.assertEqual("Could not find i3 socket", modules.module_disabled(log))
+        self.assertIsNone(modules.module_disabled("polybar|warn: fine\n"))
+
+
+class ModulesTable(unittest.TestCase):
+    def record(self, total):
+        m = {"total_ms_per_s": total, "net_ms_per_s": total - 0.1, "own_ms_per_s": total, "children_ms_per_s": 0.0,
+             "wakeups_per_s": 1.0, "spawned_per_min": 0.0, "status": "ok"}
+        return {"date": "2026-12-04", "bars": {"top": {"baseline": {"total_ms_per_s": 0.1, "wakeups_per_s": 0.5},
+                                                       "modules": {"cpu": m, "i3": {"status": "exited",
+                                                                                     "reason": "no socket"}}}}}
+
+    def test_sorted_with_change(self):
+        out = modules.table(self.record(2.0), self.record(1.0))
+        self.assertIn("an empty bar costs 0.100 ms/s", out)
+        self.assertRegex(out, r"cpu +2.000 +1.900 .* \+100%")
+        self.assertIn("i3                        exited: no socket", out)
+
+    def test_previous_record(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "h-modules.jsonl")
+            with open(path, "w") as f:
+                for date in ("2026-12-01", "2026-12-03", "2026-12-05"):
+                    f.write(json.dumps({"date": date}) + "\n")
+            self.assertEqual("2026-12-03", modules.previous_record(path, "2026-12-04")["date"])
+            self.assertIsNone(modules.previous_record(path, "2026-11-01"))
+            self.assertIsNone(modules.previous_record(os.path.join(d, "none"), "2026-12-04"))
 
 if __name__ == "__main__":
     unittest.main()
