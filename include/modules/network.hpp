@@ -22,7 +22,6 @@ namespace modules {
     static constexpr auto TYPE = NETWORK_TYPE;
 
    protected:
-    void subthread_routine();
 
    private:
     bool attach();

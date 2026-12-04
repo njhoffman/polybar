@@ -84,6 +84,7 @@ namespace modules {
       }
       if (m_formatter->has(TAG_ANIMATION_PACKETLOSS, FORMAT_PACKETLOSS)) {
         m_animation_packetloss = load_animation(m_conf, name(), TAG_ANIMATION_PACKETLOSS);
+        register_animation(m_animation_packetloss, [this] { return m_connected && m_packetloss; });
       }
     }
 
@@ -93,11 +94,6 @@ namespace modules {
       m_log.warn("%s: No network interface \"%s\" yet, showing it as disconnected until it appears", name(),
           m_interface);
       m_missing_warned = chrono::steady_clock::now();
-    }
-
-    // We only need to start the subthread if the packetloss animation is used
-    if (m_animation_packetloss) {
-      m_threads.emplace_back(thread(&network_module::subthread_routine, this));
     }
   }
 
@@ -274,23 +270,6 @@ namespace modules {
       return false;
     }
     return true;
-  }
-
-  void network_module::subthread_routine() {
-    const chrono::milliseconds framerate{m_animation_packetloss->framerate()};
-
-    while (running()) {
-      auto now = chrono::steady_clock::now();
-      if (m_connected && m_packetloss) {
-        m_animation_packetloss->increment();
-        broadcast();
-      }
-
-      now += framerate;
-      this_thread::sleep_until(now);
-    }
-
-    m_log.trace("%s: Reached end of network subthread", name());
   }
 }  // namespace modules
 

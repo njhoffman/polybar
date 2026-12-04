@@ -111,8 +111,6 @@ namespace modules {
    public:
     explicit battery_module(const bar_settings&, string, const config&);
 
-    void start() override;
-    void teardown();
     void idle();
     bool on_event(const inotify_event& event);
     string get_format() const;
@@ -126,7 +124,6 @@ namespace modules {
     int clamp_percentage(int percentage, state state) const;
     string current_time();
     string current_consumption();
-    void subthread();
 
    private:
     static constexpr const char* FORMAT_CHARGING{"format-charging"};
@@ -169,7 +166,8 @@ namespace modules {
     string m_frate;
     string m_fvoltage;
 
-    state m_state{state::DISCHARGING};
+    // Read by the animation thread
+    atomic<state> m_state{state::DISCHARGING};
     int m_percentage{0};
 
     int m_fullat{100};
@@ -179,7 +177,6 @@ namespace modules {
     chrono::duration<double> m_interval{};
     chrono::steady_clock::time_point m_lastpoll;
     battery_util::zero_rate_hold m_zero_rate{chrono::seconds{60}};
-    thread m_subthread;
   };
 
   namespace battery_util {

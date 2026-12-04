@@ -1,13 +1,29 @@
 #include "modules/meta/base.hpp"
 
+#include <cctype>
 #include <utility>
 
 #include "components/builder.hpp"
+#include "drawtypes/animation.hpp"
 #include "drawtypes/label.hpp"
 
 POLYBAR_NS
 
 namespace modules {
+  bool is_generic_animation_tag(const string& tag) {
+    static const string prefix{"<animation-"};
+    if (tag.size() <= prefix.size() + 1 || tag.compare(0, prefix.size(), prefix) != 0 || tag.back() != '>') {
+      return false;
+    }
+    for (size_t i = prefix.size(); i + 1 < tag.size(); i++) {
+      char c = tag[i];
+      if (!std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_') {
+        return false;
+      }
+    }
+    return true;
+  }
+
   // module_format {{{
 
   string module_format::decorate(builder* builder, string output) {
@@ -141,7 +157,18 @@ namespace modules {
     while ((start = format->value.find('<', start)) != string::npos && (end = format->value.find('>', start)) != string::npos) {
       string tag{format->value.substr(start, end - start + 1)};
       if (find(tag_collection.begin(), tag_collection.end(), tag) == tag_collection.end()) {
-        throw undefined_format_tag(tag + " is not a valid format tag for \"" + name + "\"");
+        if (!is_generic_animation_tag(tag)) {
+          throw undefined_format_tag(tag + " is not a valid format tag for \"" + name + "\"");
+        }
+        auto it = m_animations.find(tag);
+        if (it == m_animations.end()) {
+          auto anim = load_animation(m_conf, m_modname, tag);
+          if (!*anim) {
+            throw undefined_format_tag(tag + " in \"" + name + "\" has no frames");
+          }
+          it = m_animations.emplace(tag, move(anim)).first;
+        }
+        format->animations.emplace(tag, it->second);
       }
       start = end + 1;
     }
@@ -205,6 +232,10 @@ namespace modules {
       }
     }
     return false;
+  }
+
+  const map<string, animation_t>& module_formatter::animations() const {
+    return m_animations;
   }
 
   bool module_formatter::has_format(const string& format_name) {

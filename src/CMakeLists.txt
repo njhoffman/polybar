@@ -69,6 +69,7 @@ set(POLY_SOURCES
   ${src_dir}/components/eventloop.cpp
 
   ${src_dir}/drawtypes/animation.cpp
+  ${src_dir}/drawtypes/animation_ticker.cpp
   ${src_dir}/drawtypes/iconset.cpp
   ${src_dir}/drawtypes/layouticonset.cpp
   ${src_dir}/drawtypes/label.cpp

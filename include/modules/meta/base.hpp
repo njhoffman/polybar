@@ -4,6 +4,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <functional>
 #include <map>
 #include <mutex>
 
@@ -35,6 +36,7 @@ namespace drawtypes {
   using progressbar_t = shared_ptr<progressbar>;
   class animation;
   using animation_t = shared_ptr<animation>;
+  class animation_ticker;
   class iconset;
   using iconset_t = shared_ptr<iconset>;
 } // namespace drawtypes
@@ -73,8 +75,20 @@ namespace modules {
     extent_val offset{ZERO_PX_EXTENT};
     int font{0};
 
+    /**
+     * Generic `<animation-NAME>` tags used in this format, keyed by tag.
+     *
+     * These are tags the module itself does not handle; the module base draws and ticks them.
+     */
+    map<string, animation_t> animations{};
+
     string decorate(builder* builder, string output);
   };
+
+  /**
+   * Whether `tag` has the form `<animation-NAME>` (NAME: letters, digits, '-' and '_').
+   */
+  bool is_generic_animation_tag(const string& tag);
 
   // }}}
   // class definition : module_formatter {{{
@@ -108,6 +122,11 @@ namespace modules {
       return m_known;
     }
 
+    /**
+     * All generic animations across all formats, keyed by tag. A tag used in several formats maps to one animation.
+     */
+    const map<string, animation_t>& animations() const;
+
    protected:
     void add_value(string&& name, string&& value, vector<string>&& tags, vector<string>&& whitelist);
 
@@ -116,6 +135,7 @@ namespace modules {
     map<string, shared_ptr<module_format>> m_formats;
     // every format name added or declared, set in the config or not
     vector<string> m_known;
+    map<string, animation_t> m_animations;
   };
 
   // }}}
@@ -211,6 +231,15 @@ namespace modules {
 
     virtual void set_visible(bool value);
 
+    /**
+     * Registers an animation with the module's animation thread.
+     *
+     * The thread advances the animation at its own framerate, independent of the module's update interval, and
+     * redraws the module on every frame for which `active` returns true (and the module is visible). Must be called
+     * before start(); typically from the module's constructor.
+     */
+    void register_animation(animation_t anim, std::function<bool()> active);
+
     void action_module_toggle();
     void action_module_show();
     void action_module_hide();
@@ -238,6 +267,16 @@ namespace modules {
     bool m_handle_events{true};
 
    private:
+    void animation_runner();
+
+    unique_ptr<animation_ticker> m_animation_ticker;
+
+    /**
+     * The format most recently drawn by get_output(). Generic animations only tick while this format contains them.
+     */
+    mutex m_rendered_format_lock;
+    shared_ptr<module_format> m_rendered_format;
+
     atomic<bool> m_enabled{false};
     atomic<bool> m_visible{true};
     // set by broadcast(): until the module's first update has broadcast, the bar

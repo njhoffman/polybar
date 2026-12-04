@@ -24,6 +24,9 @@ namespace drawtypes {
   }
 
   void animation::increment() {
+    if (m_framecount == 0) {
+      return;
+    }
     auto tmp = m_frame.load();
     ++tmp;
     tmp %= m_framecount;
@@ -55,6 +58,10 @@ namespace drawtypes {
     }
 
     auto framerate = conf.get(section, name + "-framerate", 1000);
+
+    if (!vec.empty() && framerate <= 0) {
+      throw value_error(section + "." + name + "-framerate must be larger than 0 (got " + to_string(framerate) + ")");
+    }
 
     return std::make_shared<animation>(move(vec), framerate);
   }

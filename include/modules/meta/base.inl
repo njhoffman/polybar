@@ -3,6 +3,8 @@
 
 #include "components/builder.hpp"
 #include "components/logger.hpp"
+#include "drawtypes/animation.hpp"
+#include "drawtypes/animation_ticker.hpp"
 #include "events/signal.hpp"
 #include "events/signal_emitter.hpp"
 #include "modules/meta/base.hpp"
@@ -27,6 +29,7 @@ namespace modules {
       , m_builder(make_unique<builder>(bar))
       , m_formatter(make_unique<module_formatter>(m_conf, m_name))
       , m_handle_events(m_conf.get(m_name, "handle-events", true))
+      , m_animation_ticker(make_unique<animation_ticker>())
       , m_visible(!m_conf.get(m_name, "hidden", false)) {
     m_router->register_action(EVENT_MODULE_TOGGLE, [this]() { action_module_toggle(); });
     m_router->register_action(EVENT_MODULE_SHOW, [this]() { action_module_show(); });
@@ -80,6 +83,18 @@ namespace modules {
     for (const auto& key : m_formatter->unknown_format_keys(formats)) {
       m_log.warn("%s: \"%s\" is not used: it belongs to none of this module's formats (%s)", name(), key,
           string_util::join(m_formatter->known_formats(), ", "));
+    }
+
+    for (const auto& entry : m_formatter->animations()) {
+      const string tag = entry.first;
+      m_animation_ticker->add(entry.second, [this, tag]() {
+        std::lock_guard<std::mutex> guard(m_rendered_format_lock);
+        return m_rendered_format && m_rendered_format->animations.count(tag) > 0;
+      });
+    }
+
+    if (!m_animation_ticker->empty()) {
+      m_threads.emplace_back(&module<Impl>::animation_runner, this);
     }
   }
 
@@ -211,6 +226,11 @@ namespace modules {
     auto format_name = CONST_MOD(Impl).get_format();
     auto format = m_formatter->get(format_name);
 
+    {
+      std::lock_guard<std::mutex> guard(m_rendered_format_lock);
+      m_rendered_format = format;
+    }
+
     /*
      * Builder for building individual tags isolated, so that we can
      */
@@ -266,7 +286,14 @@ namespace modules {
       }
 
       string tag = value.substr(start, end - start + 1);
-      bool tag_built = CONST_MOD(Impl).build(&tag_builder, tag);
+      bool tag_built;
+      auto generic_animation = format->animations.find(tag);
+      if (generic_animation != format->animations.end()) {
+        tag_builder.node(generic_animation->second->get());
+        tag_built = true;
+      } else {
+        tag_built = CONST_MOD(Impl).build(&tag_builder, tag);
+      }
       string tag_content = tag_builder.flush();
 
       /*
@@ -298,6 +325,32 @@ namespace modules {
     }
 
     return format->decorate(&*m_builder, m_builder->flush());
+  }
+
+  template <typename Impl>
+  void module<Impl>::register_animation(animation_t anim, std::function<bool()> active) {
+    m_animation_ticker->add(move(anim), move(active));
+  }
+
+  template <typename Impl>
+  void module<Impl>::animation_runner() {
+    m_log.trace("%s: Animation thread id = %i", name(), concurrency_util::thread_id(this_thread::get_id()));
+
+    try {
+      while (running()) {
+        // Always tick, even while hidden, so the deadlines keep moving forward and the sleep below never spins
+        bool changed = m_animation_ticker->tick(animation_ticker::clock::now());
+        if (changed && visible() && running()) {
+          broadcast();
+        }
+        // Interruptible by wakeup(), so stopping the module does not wait for the next frame
+        CAST_MOD(Impl)->sleep_until(m_animation_ticker->next_deadline());
+      }
+    } catch (const exception& err) {
+      m_log.err("%s: Animation thread failed (%s)", name(), err.what());
+    }
+
+    m_log.trace("%s: End of animation thread", name());
   }
 
   template <typename Impl>

@@ -210,12 +210,15 @@ namespace modules {
 
     if (m_formatter->has(TAG_ANIMATION_CHARGING, FORMAT_CHARGING)) {
       m_animation_charging = load_animation(m_conf, name(), TAG_ANIMATION_CHARGING);
+      register_animation(m_animation_charging, [this] { return m_state == state::CHARGING; });
     }
     if (m_formatter->has(TAG_ANIMATION_DISCHARGING, FORMAT_DISCHARGING)) {
       m_animation_discharging = load_animation(m_conf, name(), TAG_ANIMATION_DISCHARGING);
+      register_animation(m_animation_discharging, [this] { return m_state == state::DISCHARGING; });
     }
     if (m_formatter->has(TAG_ANIMATION_LOW, FORMAT_LOW)) {
       m_animation_low = load_animation(m_conf, name(), TAG_ANIMATION_LOW);
+      register_animation(m_animation_low, [this] { return m_state == state::LOW; });
     }
     if (m_formatter->has(TAG_BAR_CAPACITY)) {
       m_bar_capacity = load_progressbar(m_bar, m_conf, name(), TAG_BAR_CAPACITY);
@@ -251,27 +254,6 @@ namespace modules {
         setlocale(LC_TIME, m_bar.locale.c_str());
       }
       m_timeformat = m_conf.get(name(), "time-format", "%H:%M:%S"s);
-    }
-  }
-
-  /**
-   * Dispatch the subthread used to update the
-   * charging animation when the module is started
-   */
-  void battery_module::start() {
-    this->inotify_module::start();
-    // We only start animation thread if there is at least one animation.
-    if (m_animation_charging || m_animation_discharging || m_animation_low) {
-      m_subthread = thread(&battery_module::subthread, this);
-    }
-  }
-
-  /**
-   * Release wake lock when stopping the module
-   */
-  void battery_module::teardown() {
-    if (m_subthread.joinable()) {
-      m_subthread.join();
     }
   }
 
@@ -451,40 +433,6 @@ namespace modules {
     char buffer[256]{0};
     strftime(buffer, sizeof(buffer), m_timeformat.c_str(), &t);
     return {buffer};
-  }
-
-  /**
-   * Subthread runner that emits update events to refresh <animation-charging>
-   * or <animation-discharging> in case they are used. Note, that it is ok to
-   * use a single thread, because the two animations are never shown at the
-   * same time.
-   */
-  void battery_module::subthread() {
-    m_log.trace("%s: Start of subthread", name());
-
-    while (running()) {
-      auto now = chrono::steady_clock::now();
-      auto framerate = 1000U; // milliseconds
-      if (m_state == battery_module::state::CHARGING && m_animation_charging) {
-        m_animation_charging->increment();
-        broadcast();
-        framerate = m_animation_charging->framerate();
-      } else if (m_state == battery_module::state::DISCHARGING && m_animation_discharging) {
-        m_animation_discharging->increment();
-        broadcast();
-        framerate = m_animation_discharging->framerate();
-      } else if (m_state == battery_module::state::LOW && m_animation_low) {
-        m_animation_low->increment();
-        broadcast();
-        framerate = m_animation_low->framerate();
-      }
-
-      // We don't count the the first part of the loop to be as close as possible to the framerate.
-      now += chrono::milliseconds(framerate);
-      this_thread::sleep_until(now);
-    }
-
-    m_log.trace("%s: End of subthread", name());
   }
 } // namespace modules
 
