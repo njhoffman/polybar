@@ -75,12 +75,28 @@ namespace modules {
       return status::UNKNOWN;
     }
 
-    battery_module::state battery_state(
-        status st, int charge, int full_at, int low_at, std::optional<long long> rate) {
-      if (charge >= full_at || st == status::FULL || st == status::NOT_CHARGING) {
+    bool zero_rate_hold::update(
+        std::optional<long long> rate, int charge, chrono::steady_clock::time_point now) {
+      if (!rate || *rate != 0) {
+        m_since.reset();
+        return false;
+      }
+      if (!m_since || charge > m_charge) {
+        m_since = now;
+        m_charge = charge;
+      }
+      return now - *m_since >= m_hold;
+    }
+
+    battery_module::state battery_state(status st, int charge, int full_at, int low_at, bool stalled) {
+      if (charge >= full_at || st == status::FULL) {
         return battery_module::state::FULL;
-      } else if (st == status::CHARGING) {
-        return rate && *rate == 0 ? battery_module::state::FULL : battery_module::state::CHARGING;
+      }
+      if (st == status::NOT_CHARGING || (st == status::CHARGING && stalled)) {
+        return charge <= low_at ? battery_module::state::LOW : battery_module::state::FULL;
+      }
+      if (st == status::CHARGING) {
+        return battery_module::state::CHARGING;
       }
       return charge <= low_at ? battery_module::state::LOW : battery_module::state::DISCHARGING;
     }
@@ -386,7 +402,8 @@ namespace modules {
     if (!m_frate.empty()) {
       rate = battery_util::parse_sysfs_value(file_util::contents(m_frate));
     }
-    return battery_util::battery_state(read(*m_state_reader), charge, m_fullat, m_lowat, rate);
+    bool stalled = m_zero_rate.update(rate, charge, chrono::steady_clock::now());
+    return battery_util::battery_state(read(*m_state_reader), charge, m_fullat, m_lowat, stalled);
   }
 
   /**

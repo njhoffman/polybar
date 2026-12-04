@@ -18,6 +18,24 @@ namespace modules {
    */
   namespace battery_util {
     /**
+     * Whether a zero charging rate has lasted: rate 0 for `hold` with the charge
+     * not rising. Fed every reading; a non-zero or unknown rate, or a rising
+     * charge, starts it over. A charge limit (a laptop that stops at 80% and
+     * goes on saying Charging, upstream #3157) holds; a charger just plugged
+     * in, or a driver that reports 0 while the charge goes up, does not.
+     */
+    class zero_rate_hold {
+     public:
+      explicit zero_rate_hold(chrono::steady_clock::duration hold) : m_hold(hold) {}
+      bool update(std::optional<long long> rate, int charge, chrono::steady_clock::time_point now);
+
+     private:
+      chrono::steady_clock::duration m_hold;
+      std::optional<chrono::steady_clock::time_point> m_since;
+      int m_charge{0};
+    };
+
+    /**
      * Integer value of a sysfs attribute (surrounding whitespace allowed);
      * nullopt if it is empty, not a number or out of range
      */
@@ -160,19 +178,21 @@ namespace modules {
     size_t m_unchanged{SKIP_N_UNCHANGED};
     chrono::duration<double> m_interval{};
     chrono::steady_clock::time_point m_lastpoll;
+    battery_util::zero_rate_hold m_zero_rate{chrono::seconds{60}};
     thread m_subthread;
   };
 
   namespace battery_util {
+
     /**
-     * The module state for a charge (percent) and status. A battery that is
-     * plugged in but not charging is full: at or above full-at, reported Full
-     * (often below 100%), Not charging (a charge threshold) or Charging at a rate
-     * of 0 (thresholds on drivers that keep saying Charging, upstream #3157;
-     * rate is the raw sysfs rate, nullopt if unknown).
+     * The module state for a charge (percent) and status. At or above full-at,
+     * or reported Full (often below 100%): full. Plugged in and not gaining
+     * charge, Not charging (a charge threshold, or a weak charger or a heat
+     * hold) or Charging with `stalled` (a zero rate that held, see
+     * zero_rate_hold): full, but low at or below low-at, where the battery
+     * needs attention whatever the reason.
      */
-    battery_module::state battery_state(
-        status st, int charge, int full_at, int low_at, std::optional<long long> rate);
+    battery_module::state battery_state(status st, int charge, int full_at, int low_at, bool stalled);
   } // namespace battery_util
 } // namespace modules
 

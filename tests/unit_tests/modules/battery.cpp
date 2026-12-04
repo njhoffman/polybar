@@ -7,6 +7,7 @@
 
 using namespace polybar;
 using namespace modules::battery_util;
+using namespace std::chrono_literals;
 
 TEST(BatteryParse, values) {
   EXPECT_EQ(27920000, parse_sysfs_value("27920000\n"));
@@ -87,37 +88,82 @@ TEST(BatteryStatus, parse) {
 
 namespace {
   using st = modules::battery_module::state;
-  st state(status s, int charge, std::optional<long long> rate = std::nullopt) {
-    return battery_state(s, charge, 99, 10, rate);
+  st state(status s, int charge, bool stalled = false) {
+    return battery_state(s, charge, 99, 10, stalled);
   }
 }  // namespace
 
 TEST(BatteryState, byStatus) {
-  EXPECT_EQ(st::CHARGING, state(status::CHARGING, 50, 1500000));
-  EXPECT_EQ(st::DISCHARGING, state(status::DISCHARGING, 50, 1500000));
+  EXPECT_EQ(st::CHARGING, state(status::CHARGING, 50));
+  EXPECT_EQ(st::DISCHARGING, state(status::DISCHARGING, 50));
   EXPECT_EQ(st::LOW, state(status::DISCHARGING, 10));
   EXPECT_EQ(st::DISCHARGING, state(status::UNKNOWN, 50));
 }
 
 TEST(BatteryState, fullAt) {
-  EXPECT_EQ(st::FULL, state(status::CHARGING, 99, 1500000));
-  EXPECT_EQ(st::FULL, state(status::DISCHARGING, 100, 1500000));
+  EXPECT_EQ(st::FULL, state(status::CHARGING, 99));
+  EXPECT_EQ(st::FULL, state(status::DISCHARGING, 100));
 }
 
 TEST(BatteryState, pluggedInNotCharging) {
   // a charge threshold: plugged in, holding below full-at
-  EXPECT_EQ(st::FULL, state(status::NOT_CHARGING, 80, 0));
-  // still FULL near the low mark: it is on the adapter, not draining
-  EXPECT_EQ(st::FULL, state(status::NOT_CHARGING, 5));
+  EXPECT_EQ(st::FULL, state(status::NOT_CHARGING, 80));
   // reported full below full-at
   EXPECT_EQ(st::FULL, state(status::FULL, 97));
 }
 
-TEST(BatteryState, chargingAtZeroRate) {
+TEST(BatteryState, lowWinsWhenNotGaining) {
+  // a weak charger or a heat hold: plugged in but draining or stuck low
+  EXPECT_EQ(st::LOW, state(status::NOT_CHARGING, 5));
+  EXPECT_EQ(st::LOW, state(status::NOT_CHARGING, 10));
+  EXPECT_EQ(st::FULL, state(status::NOT_CHARGING, 11));
+  EXPECT_EQ(st::LOW, state(status::CHARGING, 8, true));
+  // charging for real at a low charge: the charging format, as before
+  EXPECT_EQ(st::CHARGING, state(status::CHARGING, 8));
+}
+
+TEST(BatteryState, chargingStalled) {
   // upstream #3157: some drivers keep reporting Charging at a threshold
-  EXPECT_EQ(st::FULL, state(status::CHARGING, 80, 0));
-  // no rate file or an unreadable one: trust the status
-  EXPECT_EQ(st::CHARGING, state(status::CHARGING, 80, std::nullopt));
-  // a zero rate while discharging is not full (the PR's version said so)
-  EXPECT_EQ(st::DISCHARGING, state(status::DISCHARGING, 80, 0));
+  EXPECT_EQ(st::FULL, state(status::CHARGING, 80, true));
+  EXPECT_EQ(st::CHARGING, state(status::CHARGING, 80, false));
+  // stalled only matters while Charging
+  EXPECT_EQ(st::DISCHARGING, state(status::DISCHARGING, 80, true));
+}
+
+TEST(BatteryZeroRate, holdsAfterTheDelay) {
+  zero_rate_hold z{60s};
+  chrono::steady_clock::time_point t{};
+  EXPECT_FALSE(z.update(0, 80, t));
+  EXPECT_FALSE(z.update(0, 80, t + 59s));
+  EXPECT_TRUE(z.update(0, 80, t + 60s));
+  EXPECT_TRUE(z.update(0, 80, t + 300s));
+}
+
+TEST(BatteryZeroRate, justPluggedIn) {
+  // a few seconds of 0 after plugging in, then the real rate
+  zero_rate_hold z{60s};
+  chrono::steady_clock::time_point t{};
+  EXPECT_FALSE(z.update(0, 40, t));
+  EXPECT_FALSE(z.update(1500000, 40, t + 5s));
+  EXPECT_FALSE(z.update(0, 40, t + 61s));  // starts over
+  EXPECT_TRUE(z.update(0, 40, t + 121s));
+}
+
+TEST(BatteryZeroRate, risingChargeIsNotStalled) {
+  // a driver that always reports 0 while the battery fills
+  zero_rate_hold z{60s};
+  chrono::steady_clock::time_point t{};
+  for (int i = 0; i < 10; ++i) {
+    EXPECT_FALSE(z.update(0, 40 + i, t + i * 50s)) << i;
+  }
+  // and once it stops rising (a threshold), it holds
+  EXPECT_FALSE(z.update(0, 49, t + 500s));
+  EXPECT_TRUE(z.update(0, 49, t + 510s));
+}
+
+TEST(BatteryZeroRate, unknownRate) {
+  zero_rate_hold z{60s};
+  chrono::steady_clock::time_point t{};
+  EXPECT_FALSE(z.update(std::nullopt, 80, t));
+  EXPECT_FALSE(z.update(std::nullopt, 80, t + 600s));
 }
