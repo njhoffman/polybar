@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.48] - 2026-12-04
+### Fixed
+- Text with invalid UTF-8 (a script printing a Latin-1 byte) is reported once per set of bad bytes, naming them (`Dropping invalid UTF-8 bytes (e9) in '...'`), instead of on every render with a hex dump of the whole text.
+
 ## [3.7.2-nh.47] - 2026-12-04
 ### Added
 - `polybar --completion zsh|bash|fish` and `polybar-msg --completion zsh|bash|fish` print completion scripts that read the config as you type: bar names (`--list-bars`, so included files and `-c` count), the keys `-d` prints, module names for `polybar-msg action '#MODULE.'` and `hook`, and running bars' PIDs with their command lines for `-p`. `cmake --install` now installs these for all three shells (fish into `share/fish/vendor_completions.d`) in place of the static `contrib/` files, so the provision recipe installs them too.
