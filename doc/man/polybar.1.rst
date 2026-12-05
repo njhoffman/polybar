@@ -65,6 +65,14 @@ An option's value can follow it as the next argument or after ``=``:
    ``modules-right`` and exit. Without *BAR*, print every ``[module/NAME]``
    section the config defines (bars may take their module lists from the
    environment). Needs no X server.
+.. option:: --list-actions
+
+   Print the actions of *BAR*'s modules (of every ``[module/NAME]`` section
+   without *BAR*) as ``NAME.ACTION``, one per line, and exit: the actions of
+   the module's type, then ``module_toggle``, ``module_show`` and
+   ``module_hide``, which every module takes. An action that takes data ends
+   with a dot (``i3.focus.``). These are what **polybar-msg**\(1) ``action``
+   sends, as ``#NAME.ACTION[.DATA]``. Needs no X server.
 .. option:: -m, --list-monitors
 
    | Print list of available monitors and exit.

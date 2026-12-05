@@ -116,12 +116,13 @@ static vector<string> read_nul_list(const string& path) {
 }
 
 /*
- * --list-modules [PID]: the modules each running bar (PID's only) shows: its
+ * --list-modules [PID]: the modules each running bar (PID's only) shows (with
+ * actions set, --list-actions: their actions as NAME.ACTION): its
  * config and bar from its command line, read with its environment (bars may
  * take their module lists from it) and from its working directory. Fails when
  * no bar could be read, so completions can fall back to the config.
  */
-static int list_modules(const string& only) {
+static int list_modules(const string& only, bool actions) {
   vector<int> pids = live_pids();
   if (!only.empty()) {
     pids.erase(std::remove_if(pids.begin(), pids.end(), [&](int p) { return to_string(p) != only; }), pids.end());
@@ -156,7 +157,7 @@ static int list_modules(const string& only) {
       }
       config conf = config_parser{quiet, move(path)}.parse(inv.bar);
       read_any = true;
-      for (const auto& name : conf.modules()) {
+      for (const auto& name : actions ? cli::action_lines(conf, conf.modules()) : conf.modules()) {
         if (std::find(printed.begin(), printed.end(), name) == printed.end()) {
           printed.push_back(name);
           printf("%s\n", name.c_str());
@@ -311,8 +312,8 @@ int run(int argc, char** argv) {
     return list_pids();
   }
 
-  if (!args.empty() && args[0] == "--list-modules") {
-    return list_modules(args.size() > 1 ? args[1] : "");
+  if (!args.empty() && (args[0] == "--list-modules" || args[0] == "--list-actions")) {
+    return list_modules(args.size() > 1 ? args[1] : "", args[0] == "--list-actions");
   }
 
   // --completion SHELL or --completion=SHELL

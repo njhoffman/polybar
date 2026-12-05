@@ -8,6 +8,7 @@ SYNOPSIS
 | **polybar-msg** [*OPTIONS*] **cmd** *command*
 | **polybar-msg** **--list-pids**
 | **polybar-msg** **--list-modules** [*PID*]
+| **polybar-msg** **--list-actions** [*PID*]
 | **polybar-msg** **--completion** *shell*
 
 DESCRIPTION
@@ -53,13 +54,19 @@ OPTIONS
    environment, so module lists taken from environment variables are found.
    Fails when no running bar could be read.
 
+.. option:: --list-actions [PID]
+
+   Print the actions of those modules as ``NAME.ACTION`` (see **polybar**\(1)
+   ``--list-actions``), and exit.
+
 .. option:: --completion SHELL
 
    Print a completion script for *SHELL* (``zsh``, ``bash`` or ``fish``) and
    exit (``--completion=SHELL`` works too). It completes the commands, the
-   **cmd** payloads, process IDs (from **--list-pids**) and module names (from
-   **--list-modules**, for the bar **-p** names; from **polybar**
-   ``--list-modules`` when no bar runs) as you type.
+   **cmd** payloads, process IDs (from **--list-pids**), actions and module
+   names (from **--list-actions** and **--list-modules**, for the bar **-p**
+   names; from **polybar** ``--list-actions`` and ``--list-modules`` when no
+   bar runs) as you type.
 
 EXAMPLES
 --------

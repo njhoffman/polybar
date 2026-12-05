@@ -2,6 +2,7 @@
 
 #include "common.hpp"
 #include "components/command_line.hpp"
+#include "components/config.hpp"
 #include "utils/cli_help.hpp"
 
 POLYBAR_NS
@@ -36,6 +37,12 @@ struct invocation {
  * @throws command_line::argument_error, command_line::value_error for arguments polybar rejects
  */
 invocation parse_invocation(const vector<string>& args);
+
+/**
+ * "NAME.ACTION" for the actions of each module in names, by the type its
+ * section in conf gives (see module_actions::lines), without repeats
+ */
+vector<string> action_lines(const config& conf, const vector<string>& names);
 
 /**
  * The completion script for polybar ("polybar") or polybar-msg ("polybar-msg")

@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 #include "common/test.hpp"
+#include "components/logger.hpp"
 
 using namespace polybar;
 
@@ -165,5 +166,26 @@ TEST(Cli, msgModulesFallBackToTheConfig) {
       "$_polybar_msg_cmd --list-modules ${pid:+\"$pid\"} || ${_polybar_msg_cmd%-msg} --list-modules"));
   EXPECT_TRUE(has(cli::completion("polybar-msg", "bash"),
       "\"$cmd\" --list-modules ${pid:+\"$pid\"} || \"${cmd%-msg}\" --list-modules"));
-  EXPECT_TRUE(has(cli::completion("polybar-msg", "fish"), "$cmd --list-modules $pid 2>/dev/null\n    or begin"));
+  EXPECT_TRUE(has(cli::completion("polybar-msg", "fish"), "$cmd $argv[1] $pid 2>/dev/null\n    or begin"));
+  // actions the same way
+  EXPECT_TRUE(has(cli::completion("polybar-msg", "zsh"),
+      "$_polybar_msg_cmd --list-actions ${pid:+\"$pid\"} || ${_polybar_msg_cmd%-msg} --list-actions"));
+  EXPECT_TRUE(has(cli::completion("polybar-msg", "bash"),
+      "\"$cmd\" --list-actions ${pid:+\"$pid\"} || \"${cmd%-msg}\" --list-actions"));
+  EXPECT_TRUE(has(cli::completion("polybar-msg", "fish"), "__polybar_msg_list --list-actions"));
+}
+
+TEST(Cli, actionLines) {
+  const logger l = logger(loglevel::NONE);
+  config conf{l, "/dev/zero", "top"};
+  conf.set_sections({
+      {"bar/top", {{"modules-left", "ws date"}}},
+      {"module/ws", {{"type", "internal/i3"}}},
+      {"module/date", {{"type", "internal/date"}}},
+      {"module/notype", {{"label", "x"}}},
+  });
+  EXPECT_EQ((vector<string>{"ws.focus.", "ws.next", "ws.prev", "ws.module_toggle", "ws.module_show", "ws.module_hide",
+                "date.toggle", "date.module_toggle", "date.module_show", "date.module_hide", "notype.module_toggle",
+                "notype.module_show", "notype.module_hide"}),
+      cli::action_lines(conf, {"ws", "date", "notype", "ws"}));
 }

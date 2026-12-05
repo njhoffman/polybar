@@ -66,13 +66,26 @@ int main(int argc, char** argv) {
     //==================================================
     // List bars, keys and modules (no X needed; used by the completions)
     //==================================================
-    if (cli->has("list-bars") || cli->has("list-keys") || cli->has("list-modules")) {
+    if (cli->has("list-bars") || cli->has("list-keys") || cli->has("list-modules") || cli->has("list-actions")) {
       if (!cli->has("log") && !cli->has("quiet")) {
         logger.verbosity(loglevel::WARNING);
       }
       if (cli->has("list-bars")) {
         for (const auto& name : config_parser{logger, config_path()}.section_names("bar/")) {
           printf("%s\n", name.c_str());
+        }
+        return EXIT_SUCCESS;
+      }
+      // the actions of BAR's modules, or of every [module/NAME] (any bar reads the module sections)
+      if (cli->has("list-actions")) {
+        auto bars = config_parser{logger, config_path()}.section_names("bar/");
+        if (bars.empty()) {
+          throw application_error("The config file contains no bar.");
+        }
+        config conf = config_parser{logger, config_path()}.parse(cli->has(0) ? cli->get(0) : bars.front());
+        auto names = cli->has(0) ? conf.modules() : config_parser{logger, config_path()}.section_names("module/");
+        for (const auto& line : cli::action_lines(conf, names)) {
+          printf("%s\n", line.c_str());
         }
         return EXIT_SUCCESS;
       }
