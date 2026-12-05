@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.52] - 2026-12-04
+### Added
+- History graphs: `<graph-load>` (cpu), `<graph-used>` and `<graph-swap-used>` (memory) draw the last `NAME-history` samples (8 by default), oldest first, each with the ramp level (`NAME-0..N`) of its own value, so per-level colors color each sample; `NAME-empty` fills the slots without a sample yet and `NAME-spacing` separates them. A sparkline without a script (see the History graphs page).
+
 ## [3.7.2-nh.51] - 2026-12-04
 ### Added
 - Named fonts: a bar's `font-NAME = PATTERN;OFFSET` keys load after its numbered fonts, and `%{T:NAME}`, `label-font = NAME` and `format-font = NAME` select them, so a module shared by bars with different font lists can mean the same font in each. A name the bar does not define draws in the default font with a warning (see the Fonts page).
