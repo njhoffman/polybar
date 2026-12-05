@@ -25,6 +25,7 @@ namespace tags {
     l, // Left alignment
     r, // Right alignment
     c, // Center alignment
+    W, // minimum width: %{W<width>[:l|c|r]} ... %{W-}
   };
 
   /**
@@ -71,6 +72,16 @@ namespace tags {
     attr_activation activation;
   };
 
+  /**
+   * For 'W' tags: what follows, up to the closing %{W-}, takes at least width,
+   * placed at the side named (l: padded after, r: padded before, c: both)
+   */
+  struct minwidth_value {
+    extent_val width;
+    char side;
+    bool closing;
+  };
+
   /// tag.font of a %{T:name} tag; element.data holds the name
   static constexpr int FONT_NAMED = -1;
 
@@ -98,6 +109,10 @@ namespace tags {
        * For for 'P' tags
        */
       controltag ctrl;
+      /**
+       * For 'W' tags
+       */
+      minwidth_value minwidth;
 
       /**
        * For attribute activations ((-|+|!)(o|u))

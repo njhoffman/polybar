@@ -231,6 +231,7 @@ namespace tags {
       case 'l': sub.format = syntaxtag::l; break;
       case 'c': sub.format = syntaxtag::c; break;
       case 'r': sub.format = syntaxtag::r; break;
+      case 'W': sub.format = syntaxtag::W; break;
 
       case '+': sub.activation = attr_activation::ON; break;
       case '-': sub.activation = attr_activation::OFF; break;
@@ -255,6 +256,7 @@ namespace tags {
       case 'l':
       case 'c':
       case 'r':
+      case 'W':
         type = tag_type::FORMAT;
         break;
 
@@ -287,6 +289,9 @@ namespace tags {
         break;
       case 'O':
         tag_data.offset = parse_offset();
+        break;
+      case 'W':
+        tag_data.minwidth = parse_minwidth();
         break;
       case 'P':
         tag_data.ctrl = parse_control();
@@ -361,6 +366,38 @@ namespace tags {
       return ret;
     } catch (const std::exception& err) {
       throw font_error(s, err.what());
+    }
+  }
+
+  minwidth_value parser::parse_minwidth() {
+    string s = get_tag_value();
+
+    if (s.empty() || s == "-") {
+      return minwidth_value{ZERO_PX_EXTENT, 'l', true};
+    }
+
+    char side = 'l';
+    string width = s;
+    auto colon = s.find(':');
+    if (colon != string::npos) {
+      string named = s.substr(colon + 1);
+      if (named != "l" && named != "c" && named != "r") {
+        throw minwidth_error(s, "The side after ':' must be l, c or r");
+      }
+      side = named[0];
+      width = s.substr(0, colon);
+    }
+
+    try {
+      auto extent = units_utils::parse_extent(string{width});
+      if (extent.value < 0) {
+        throw minwidth_error(s, "The width is negative");
+      }
+      return minwidth_value{extent, side, false};
+    } catch (const minwidth_error&) {
+      throw;
+    } catch (const std::exception& err) {
+      throw minwidth_error(s, err.what());
     }
   }
 

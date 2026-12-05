@@ -178,5 +178,6 @@ if(BUILD_X11_TESTS)
   add_x11_test(font_fallback.sh ARGS ${polybar_bin})
   add_x11_test(font_named.sh ARGS ${polybar_bin})
   add_x11_test(graph_history.sh ARGS ${polybar_bin})
+  add_x11_test(format_minwidth.sh ARGS ${polybar_bin})
 endif()
 # }}}

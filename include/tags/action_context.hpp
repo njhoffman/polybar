@@ -98,6 +98,15 @@ namespace tags {
 
     void set_alignment_start(const alignment a, const double x);
 
+    /**
+     * Moves the action blocks drawn in a minimum width region (%{W}) by dx,
+     * when the region's contents were moved right to pad them: the blocks
+     * opened since there were first blocks (both ends, or the start of one
+     * still open), and the end of an older block of alignment a closed inside
+     * the region (after region_x).
+     */
+    void shift_since(alignment a, size_t first, double region_x, double dx);
+
     std::map<mousebtn, tags::action_t> get_actions(int x) const;
     action_t has_action(mousebtn btn, int x) const;
 

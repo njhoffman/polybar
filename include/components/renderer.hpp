@@ -71,7 +71,12 @@ class renderer : public renderer_interface,
 
   void apply_tray_position(const tags::context& context) override;
 
+  void begin_minwidth(const tags::context& ctxt) override;
+  double end_minwidth(const tags::context& ctxt, extent_val width, char side) override;
+
  protected:
+  /// Paints the open minimum width regions as they are (alignment change, end of a render)
+  void drop_minwidth();
   void fill_background();
   void fill_overline(rgba color, double x, double w);
   void fill_underline(rgba color, double x, double w);
@@ -134,6 +139,14 @@ class renderer : public renderer_interface,
   bool m_pseudo_transparency{false};
 
   alignment m_align;
+
+  /// Open minimum width regions (%{W}), innermost last: each is a cairo group
+  struct minwidth_region {
+    alignment align;
+    double x; // where it starts, in its alignment block
+    tags::context opened; // its colors and lines where it starts: the padding's
+  };
+  vector<minwidth_region> m_minwidth;
 
   bool m_fixedcenter;
   string m_snapshot_dst;

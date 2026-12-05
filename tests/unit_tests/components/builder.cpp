@@ -29,6 +29,24 @@ TEST_F(BuilderTest, text) {
   EXPECT_EQ("foo", b.flush());
 }
 
+TEST_F(BuilderTest, minwidth) {
+  b.minwidth(extent_val{extent_type::PIXEL, 60}, 'r');
+  b.node("foo");
+  b.minwidth_close();
+  EXPECT_EQ("%{W60px:r}foo%{W-}", b.flush());
+
+  // closed by flush
+  b.minwidth(extent_val{extent_type::POINT, 12}, 'c');
+  b.node("x");
+  EXPECT_EQ("%{W12pt:c}x%{W-}", b.flush());
+
+  // none for no width
+  b.minwidth(ZERO_PX_EXTENT, 'l');
+  b.node("y");
+  b.minwidth_close();
+  EXPECT_EQ("y", b.flush());
+}
+
 TEST_F(BuilderTest, textFont) {
   b.node("foo", 12);
   EXPECT_EQ("%{T12}foo%{T-}", b.flush());

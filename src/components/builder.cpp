@@ -78,6 +78,9 @@ string builder::flush() {
   while (m_tags[syntaxtag::A]) {
     action_close();
   }
+  while (m_tags[syntaxtag::W]) {
+    minwidth_close();
+  }
 
   string output{};
   std::swap(m_output, output);
@@ -245,6 +248,24 @@ void builder::font(int index) {
     return;
   }
   tag_open(syntaxtag::T, to_string(index));
+}
+
+/**
+ * Insert tag to open a minimum width region: what follows until
+ * minwidth_close takes at least width, padded at the side named (l, c, r)
+ */
+void builder::minwidth(extent_val width, char side) {
+  if (width.value <= 0) {
+    return;
+  }
+  tag_open(syntaxtag::W, units_utils::extent_to_string(width) + ":" + string(1, side));
+}
+
+/**
+ * Insert tag to close the innermost minimum width region
+ */
+void builder::minwidth_close() {
+  tag_close(syntaxtag::W);
 }
 
 /**
@@ -447,6 +468,9 @@ void builder::tag_open(syntaxtag tag, const string& value) {
     case syntaxtag::r:
       append("%{r}");
       break;
+    case syntaxtag::W:
+      append("%{W" + value + "}");
+      break;
     default:
       throw runtime_error("Invalid tag: " + to_string(to_integral(tag)));
   }
@@ -497,6 +521,9 @@ void builder::tag_close(syntaxtag tag) {
       break;
     case syntaxtag::T:
       append("%{T-}");
+      break;
+    case syntaxtag::W:
+      append("%{W-}");
       break;
     case syntaxtag::u:
       append(m_close_ul_color);

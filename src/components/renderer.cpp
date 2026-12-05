@@ -1,6 +1,7 @@
 #include "components/renderer.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cassert>
 
 #include "cairo/context.hpp"
@@ -243,6 +244,7 @@ void renderer::begin(xcb_rectangle_t rect) {
  */
 void renderer::end() {
   m_log.trace_x("renderer: end");
+  drop_minwidth();
 
   if (m_align != alignment::NONE) {
     m_log.trace_x("renderer: pop(%i)", static_cast<int>(m_align));
@@ -803,6 +805,7 @@ void renderer::change_alignment(const tags::context& ctxt) {
   assert(align != alignment::NONE);
   if (align != m_align) {
     m_log.trace_x("renderer: change_alignment(%i)", static_cast<int>(align));
+    drop_minwidth();
 
     if (m_align != alignment::NONE) {
       m_log.trace_x("renderer: pop(%i)", static_cast<int>(m_align));
@@ -831,6 +834,61 @@ void renderer::change_alignment(const tags::context& ctxt) {
       block.width = 0.;
       fill_background();
     }
+  }
+}
+
+void renderer::begin_minwidth(const tags::context& ctxt) {
+  if (m_align == alignment::NONE || ctxt.get_alignment() != m_align) {
+    return;
+  }
+  m_context->push();
+  m_minwidth.push_back(minwidth_region{m_align, m_blocks[m_align].x, ctxt});
+}
+
+double renderer::end_minwidth(const tags::context&, extent_val width, char side) {
+  if (m_minwidth.empty() || m_minwidth.back().align != m_align) {
+    return 0;
+  }
+  auto region = m_minwidth.back();
+  m_minwidth.pop_back();
+
+  cairo_pattern_t* contents{nullptr};
+  m_context->pop(&contents);
+
+  double drawn = m_blocks[m_align].x - region.x;
+  double want = units_utils::extent_to_pixel_nonnegative(width, m_bar.dpi_x);
+  double pad = std::max(0.0, want - drawn);
+  double before = side == 'r' ? pad : side == 'c' ? std::floor(pad / 2) : 0.0;
+
+  // the contents, moved right by the padding before them
+  cairo_matrix_t move;
+  cairo_matrix_init_translate(&move, -before, 0);
+  cairo_pattern_set_matrix(contents, &move);
+  m_context->save();
+  *m_context << contents;
+  m_context->paint();
+  m_context->restore();
+  m_context->destroy(&contents);
+
+  // the padding, in the colors the region starts with (its contents may reset them)
+  rgba bg = region.opened.get_bg();
+  draw_offset(region.opened, bg, region.x, before);
+  draw_offset(region.opened, bg, region.x + before + drawn, pad - before);
+  m_blocks[m_align].x = region.x;
+  increase_x(drawn + pad);
+  return before;
+}
+
+void renderer::drop_minwidth() {
+  while (!m_minwidth.empty()) {
+    m_minwidth.pop_back();
+    cairo_pattern_t* contents{nullptr};
+    m_context->pop(&contents);
+    m_context->save();
+    *m_context << contents;
+    m_context->paint();
+    m_context->restore();
+    m_context->destroy(&contents);
   }
 }
 

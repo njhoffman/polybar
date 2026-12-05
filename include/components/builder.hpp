@@ -35,6 +35,8 @@ class builder {
   void spacing(spacing_val size);
   void font(int index);
   void font_close();
+  void minwidth(extent_val width, char side);
+  void minwidth_close();
   void background(rgba color);
   void background_close();
   void foreground(rgba color);

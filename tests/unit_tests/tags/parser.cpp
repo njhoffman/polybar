@@ -75,6 +75,21 @@ class TestableTagParser : public parser {
     EXPECT_EQ(exp, current.tag_data.font);
   }
 
+  void expect_minwidth(extent_val width, char side) {
+    set_current();
+    assert_format(syntaxtag::W);
+    EXPECT_FALSE(current.tag_data.minwidth.closing);
+    EXPECT_EQ(width.type, current.tag_data.minwidth.width.type);
+    EXPECT_EQ(width.value, current.tag_data.minwidth.width.value);
+    EXPECT_EQ(side, current.tag_data.minwidth.side);
+  }
+
+  void expect_minwidth_close() {
+    set_current();
+    assert_format(syntaxtag::W);
+    EXPECT_TRUE(current.tag_data.minwidth.closing);
+  }
+
   void expect_font_named(const string& exp) {
     set_current();
     assert_format(syntaxtag::T);
@@ -353,6 +368,20 @@ TEST_F(TagParserTest, font) {
   p.expect_done();
 }
 
+TEST_F(TagParserTest, minwidth) {
+  p.setup_parser_test("%{W60px:r}ab%{W-}");
+  p.expect_minwidth(extent_val{extent_type::PIXEL, 60}, 'r');
+  p.expect_text("ab");
+  p.expect_minwidth_close();
+  p.expect_done();
+
+  p.setup_parser_test("%{W12pt}%{W5:c}%{W}");
+  p.expect_minwidth(extent_val{extent_type::POINT, 12}, 'l');
+  p.expect_minwidth(extent_val{extent_type::PIXEL, 5}, 'c');
+  p.expect_minwidth_close();
+  p.expect_done();
+}
+
 TEST_F(TagParserTest, offset) {
   p.setup_parser_test("%{O}");
   p.expect_offset_pixel(0);
@@ -458,7 +487,7 @@ TEST_F(TagParserTest, combinations) {
  *
  * Since we can't directly pass typenames, we go through this enum.
  */
-enum class exc { ERR, TOKEN, TAG, TAG_END, COLOR, ATTR, FONT, CTRL, OFFSET, BTN };
+enum class exc { ERR, TOKEN, TAG, TAG_END, COLOR, ATTR, FONT, CTRL, OFFSET, BTN, MINWIDTH };
 
 using exception_test = pair<string, enum exc>;
 class ParseErrorTest : public TagParserTest, public ::testing::WithParamInterface<exception_test> {};
@@ -475,6 +504,9 @@ vector<exception_test> parse_error_test = {
     {"%{T12a}", exc::FONT},
     {"%{Tabc}", exc::FONT},
     {"%{T:}", exc::FONT},
+    {"%{W10:x}", exc::MINWIDTH},
+    {"%{W-5}", exc::MINWIDTH},
+    {"%{Wabc}", exc::MINWIDTH},
     {"%{T:a.b}", exc::FONT},
     {"%{?u", exc::TAG},
     {"%{PRabc}", exc::CTRL},
@@ -520,6 +552,9 @@ TEST_P(ParseErrorTest, correctness) {
       break;
     case exc::FONT:
       ASSERT_THROW(p.next_element(), tags::font_error);
+      break;
+    case exc::MINWIDTH:
+      ASSERT_THROW(p.next_element(), tags::minwidth_error);
       break;
     case exc::CTRL:
       ASSERT_THROW(p.next_element(), tags::control_error);

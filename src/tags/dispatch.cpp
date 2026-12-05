@@ -48,6 +48,7 @@ namespace tags {
 
     m_action_ctxt.reset();
     m_ctxt = make_unique<context>(bar);
+    m_minwidth.clear();
 
     while (p.has_next_element()) {
       tags::element el;
@@ -92,6 +93,9 @@ namespace tags {
               case tags::syntaxtag::P:
                 handle_control(renderer, el.tag_data.ctrl);
                 break;
+              case tags::syntaxtag::W:
+                handle_minwidth(renderer, el.tag_data.minwidth);
+                break;
               case tags::syntaxtag::l:
                 handle_alignment(renderer, alignment::LEFT);
                 break;
@@ -120,6 +124,11 @@ namespace tags {
           m_action_ctxt.compensate_for_negative_move(old_alignment, old_x, new_x);
         }
       }
+    }
+
+    // regions left open end with the text
+    while (!m_minwidth.empty()) {
+      close_minwidth(renderer);
     }
 
     /*
@@ -164,7 +173,39 @@ namespace tags {
     renderer.render_offset(*m_ctxt, offset);
   }
 
+  /**
+   * %{W<width>[:side]} opens a minimum width region, %{W-} closes the innermost
+   */
+  void dispatch::handle_minwidth(renderer_interface& renderer, const minwidth_value& value) {
+    if (value.closing) {
+      if (!m_minwidth.empty()) {
+        close_minwidth(renderer);
+      }
+      return;
+    }
+    if (m_ctxt->get_alignment() == alignment::NONE) {
+      return;
+    }
+    renderer.begin_minwidth(*m_ctxt);
+    m_minwidth.push_back(minwidth_region{
+        m_ctxt->get_alignment(), renderer.get_x(*m_ctxt), m_action_ctxt.num_actions(), value});
+  }
+
+  void dispatch::close_minwidth(renderer_interface& renderer) {
+    auto region = m_minwidth.back();
+    m_minwidth.pop_back();
+    if (region.align != m_ctxt->get_alignment()) {
+      // the renderer dropped it when the alignment changed
+      return;
+    }
+    double moved = renderer.end_minwidth(*m_ctxt, region.value.width, region.value.side);
+    if (moved > 0) {
+      m_action_ctxt.shift_since(region.align, region.first_action, region.x, moved);
+    }
+  }
+
   void dispatch::handle_alignment(renderer_interface& renderer, alignment a) {
+    m_minwidth.clear();
     m_ctxt->apply_alignment(a);
     renderer.change_alignment(*m_ctxt);
   }

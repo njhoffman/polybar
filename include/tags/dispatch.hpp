@@ -38,6 +38,8 @@ namespace tags {
     void handle_alignment(renderer_interface& renderer, alignment a);
     void handle_control(renderer_interface& renderer, controltag ctrl);
     int named_font(const bar_settings& bar, const string& name);
+    void handle_minwidth(renderer_interface& renderer, const minwidth_value& value);
+    void close_minwidth(renderer_interface& renderer);
 
    private:
     const logger& m_log;
@@ -45,6 +47,15 @@ namespace tags {
     unique_ptr<context> m_ctxt;
     action_context& m_action_ctxt;
     std::set<string> m_unknown_fonts;
+
+    /// The open %{W} regions, innermost last
+    struct minwidth_region {
+      alignment align;
+      double x;
+      size_t first_action;
+      minwidth_value value;
+    };
+    vector<minwidth_region> m_minwidth;
   };
 } // namespace tags
 

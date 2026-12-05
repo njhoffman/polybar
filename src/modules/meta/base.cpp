@@ -53,6 +53,7 @@ namespace modules {
     if (font > 0) {
       builder->font(font);
     }
+    builder->minwidth(minwidth, minwidth_side);
     if (padding) {
       builder->spacing(padding);
     }
@@ -92,6 +93,7 @@ namespace modules {
       }
       builder->spacing(padding);
     }
+    builder->minwidth_close();
     if (font > 0) {
       builder->font_close();
     }
@@ -134,6 +136,20 @@ namespace modules {
     format->padding = m_conf.get(m_modname, name + "-padding", formatdef("padding", format->padding));
     format->margin = m_conf.get(m_modname, name + "-margin", formatdef("margin", format->margin));
     format->offset = m_conf.get(m_modname, name + "-offset", formatdef("offset", format->offset));
+    format->minwidth = m_conf.get(m_modname, name + "-minwidth", formatdef("minwidth", format->minwidth));
+    {
+      auto side = m_conf.get(m_modname, name + "-minwidth-align", formatdef("minwidth-align", string{"left"}));
+      if (side == "left" || side == "l") {
+        format->minwidth_side = 'l';
+      } else if (side == "center" || side == "c") {
+        format->minwidth_side = 'c';
+      } else if (side == "right" || side == "r") {
+        format->minwidth_side = 'r';
+      } else {
+        throw application_error(
+            m_modname + "." + name + "-minwidth-align is '" + side + "'; it takes left, center or right");
+      }
+    }
     format->font = font_slots::index_of(
         m_conf, m_conf.get<string>(m_modname, name + "-font", formatdef("font", to_string(format->font))));
 

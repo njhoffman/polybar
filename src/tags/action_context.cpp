@@ -61,6 +61,21 @@ namespace tags {
     }
   }
 
+  void action_context::shift_since(alignment a, size_t first, double region_x, double dx) {
+    for (size_t i = 0; i < m_action_blocks.size(); i++) {
+      auto& block = m_action_blocks[i];
+      if (block.align != a) {
+        continue;
+      }
+      if (i >= first) {
+        block.start_x += dx;
+        block.end_x += dx;
+      } else if (!block.is_open && block.end_x > region_x) {
+        block.end_x += dx;
+      }
+    }
+  }
+
   void action_context::set_alignment_start(const alignment a, const double x) {
     m_align_start[a] = x;
   }

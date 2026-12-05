@@ -76,6 +76,9 @@ namespace modules {
     spacing_val margin{ZERO_SPACE};
     extent_val offset{ZERO_PX_EXTENT};
     int font{0};
+    /// format-minwidth: the least width of the format (inside its margins), padded at minwidth_side (l, c, r)
+    extent_val minwidth{ZERO_PX_EXTENT};
+    char minwidth_side{'l'};
 
     /**
      * Generic `<animation-NAME>` tags used in this format, keyed by tag.

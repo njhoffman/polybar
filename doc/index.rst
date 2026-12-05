@@ -16,6 +16,7 @@ Welcome to the official polybar documentation.
    user/ipc
    user/modules/index
    user/fonts/index
+   user/minimum-width
    user/default-config
    migration/index
 

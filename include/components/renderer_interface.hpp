@@ -35,6 +35,20 @@ class renderer_interface {
 
   virtual void apply_tray_position(const tags::context& context) = 0;
 
+  /**
+   * Starts a minimum width region (%{W}): what is drawn until end_minwidth is
+   * measured, then placed in at least the width.
+   */
+  virtual void begin_minwidth(const tags::context&) {}
+
+  /**
+   * Ends the innermost minimum width region: pads it to width at the side
+   * named (l, c, r). Returns how far its contents moved right (0 for l).
+   */
+  virtual double end_minwidth(const tags::context&, extent_val, char) {
+    return 0;
+  }
+
  protected:
   /**
    * Stores information about actions in the current render cycle.

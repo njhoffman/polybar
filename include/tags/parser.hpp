@@ -44,6 +44,7 @@ namespace tags {
   DEFINE_INVALID_ERROR(font_error, "font index");
   DEFINE_INVALID_ERROR(control_error, "control tag");
   DEFINE_INVALID_ERROR(offset_error, "offset");
+  DEFINE_INVALID_ERROR(minwidth_error, "minimum width");
   DEFINE_INVALID_ERROR(btn_error, "button id");
 #undef DEFINE_INVALID_ERROR
 
@@ -125,6 +126,7 @@ namespace tags {
     void parse_single_tag_content();
 
     color_value parse_color();
+    minwidth_value parse_minwidth();
     /**
      * The index of a %{Tn} tag; FONT_NAMED with name set for %{T:name}
      */

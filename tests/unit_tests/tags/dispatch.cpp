@@ -1,5 +1,7 @@
 #include "tags/dispatch.hpp"
 
+#include <cmath>
+
 #include "common/test.hpp"
 #include "components/logger.hpp"
 #include "events/signal_emitter.hpp"
@@ -56,6 +58,23 @@ class FakeRenderer : public renderer_interface {
 
   void apply_tray_position(const tags::context&) override{};
 
+  // a minimum width region pads like the renderer: what it holds, moved by the padding before it
+  void begin_minwidth(const tags::context& ctxt) override {
+    minwidth_start.push_back(block_x[ctxt.get_alignment()]);
+  }
+
+  double end_minwidth(const tags::context& ctxt, extent_val width, char side) override {
+    double start = minwidth_start.back();
+    minwidth_start.pop_back();
+    double drawn = block_x[ctxt.get_alignment()] - start;
+    double pad = std::max(0.0, static_cast<double>(width.value) - drawn);
+    double before = side == 'r' ? pad : side == 'c' ? std::floor(pad / 2) : 0.0;
+    block_x[ctxt.get_alignment()] = static_cast<int>(start + drawn + pad);
+    return before;
+  }
+
+  vector<double> minwidth_start;
+
  private:
   map<alignment, int> block_x = {
       {alignment::LEFT, 0},
@@ -74,6 +93,8 @@ class MockRenderer : public renderer_interface {
   MOCK_METHOD(double, get_x, (const context& ctxt), (const, override));
   MOCK_METHOD(double, get_alignment_start, (const alignment align), (const, override));
   MOCK_METHOD(void, apply_tray_position, (const polybar::tags::context& context), (override));
+  MOCK_METHOD(void, begin_minwidth, (const context& ctxt), (override));
+  MOCK_METHOD(double, end_minwidth, (const context& ctxt, extent_val width, char side), (override));
 
   void DelegateToFake() {
     ON_CALL(*this, render_offset).WillByDefault([this](const context& ctxt, const extent_val offset) {
@@ -92,6 +113,12 @@ class MockRenderer : public renderer_interface {
 
     ON_CALL(*this, apply_tray_position).WillByDefault([this](const context& context) {
       return fake.apply_tray_position(context);
+    });
+
+    ON_CALL(*this, begin_minwidth).WillByDefault([this](const context& ctxt) { fake.begin_minwidth(ctxt); });
+
+    ON_CALL(*this, end_minwidth).WillByDefault([this](const context& ctxt, extent_val width, char side) {
+      return fake.end_minwidth(ctxt, width, side);
     });
   }
 
@@ -216,6 +243,61 @@ TEST_F(DispatchTest, actions) {
   EXPECT_EQ(alignment::LEFT, blk.align);
   EXPECT_EQ(mousebtn::LEFT, blk.button);
   EXPECT_EQ("cmd", blk.cmd);
+}
+
+TEST_F(DispatchTest, minwidthMovesActions) {
+  bar_settings settings;
+  // a, then 10 px holding "bar" at the right (7 px of padding before it), then z
+  m_dispatch->parse(settings, r, "%{l}a%{W10px:r}%{A1:cmd:}bar%{A}%{W-}%{A1:z:}z%{A}");
+
+  const auto& actions = m_action_ctxt->get_blocks();
+  ASSERT_EQ(2, actions.size());
+  EXPECT_EQ(8, actions[0].start_x);
+  EXPECT_EQ(11, actions[0].end_x);
+  EXPECT_EQ(11, actions[1].start_x);
+  EXPECT_EQ(12, actions[1].end_x);
+}
+
+TEST_F(DispatchTest, minwidthLeftMovesNothing) {
+  bar_settings settings;
+  m_dispatch->parse(settings, r, "%{l}%{W10px}%{A1:cmd:}bar%{A}%{W-}%{A1:z:}z%{A}");
+
+  const auto& actions = m_action_ctxt->get_blocks();
+  ASSERT_EQ(2, actions.size());
+  EXPECT_EQ(0, actions[0].start_x);
+  EXPECT_EQ(3, actions[0].end_x);
+  EXPECT_EQ(10, actions[1].start_x);
+}
+
+TEST_F(DispatchTest, minwidthEndOfAnOlderAction) {
+  bar_settings settings;
+  // the action opens before the region and closes inside it: its end moves with b
+  m_dispatch->parse(settings, r, "%{l}%{A1:cmd:}a%{W10px:r}b%{A}%{W-}");
+
+  const auto& actions = m_action_ctxt->get_blocks();
+  ASSERT_EQ(1, actions.size());
+  EXPECT_EQ(0, actions[0].start_x);
+  EXPECT_EQ(11, actions[0].end_x);
+}
+
+TEST_F(DispatchTest, minwidthCalls) {
+  bar_settings settings;
+  {
+    InSequence seq;
+    EXPECT_CALL(r, begin_minwidth(match_left_align)).Times(1);
+    EXPECT_CALL(r, end_minwidth(_, extent_val{extent_type::POINT, 12}, 'c')).Times(1);
+    EXPECT_CALL(r, begin_minwidth(_)).Times(1);
+    // left open: closed at the end of the text
+    EXPECT_CALL(r, end_minwidth(_, extent_val{extent_type::PIXEL, 5}, 'l')).Times(1);
+  }
+  m_dispatch->parse(settings, r, "%{l}%{W12pt:c}x%{W-}%{W-}%{W5}y");
+}
+
+TEST_F(DispatchTest, minwidthDroppedOnAlignmentChange) {
+  bar_settings settings;
+  EXPECT_CALL(r, begin_minwidth(_)).Times(1);
+  EXPECT_CALL(r, end_minwidth(_, _, _)).Times(0);
+  m_dispatch->parse(settings, r, "%{l}%{W12}x%{r}y%{W-}");
 }
 
 TEST_F(DispatchTest, actionOffsetStart) {

@@ -32,6 +32,31 @@ TEST(ActionCtxtTest, dblClick) {
   EXPECT_TRUE(ctxt.has_double_click());
 }
 
+TEST(ActionCtxtTest, shiftSince) {
+  action_context ctxt;
+  // before the region (ends at 2), across it (closes inside, at 5), inside it, and in another alignment
+  auto before = ctxt.action_open(mousebtn::LEFT, "", alignment::LEFT, 0);
+  ctxt.action_close(mousebtn::LEFT, alignment::LEFT, 2);
+  auto across = ctxt.action_open(mousebtn::RIGHT, "", alignment::LEFT, 1);
+  ctxt.action_close(mousebtn::RIGHT, alignment::LEFT, 5);
+  auto first = ctxt.num_actions();
+  auto inside = ctxt.action_open(mousebtn::MIDDLE, "", alignment::LEFT, 3);
+  ctxt.action_close(mousebtn::MIDDLE, alignment::LEFT, 4);
+  auto other = ctxt.action_open(mousebtn::MIDDLE, "", alignment::RIGHT, 3);
+  ctxt.action_close(mousebtn::MIDDLE, alignment::RIGHT, 4);
+
+  ctxt.shift_since(alignment::LEFT, first, 2, 10);
+  const auto& blocks = ctxt.get_blocks();
+  EXPECT_EQ(0, blocks[before].start_x);
+  EXPECT_EQ(2, blocks[before].end_x);
+  EXPECT_EQ(1, blocks[across].start_x);
+  EXPECT_EQ(15, blocks[across].end_x);
+  EXPECT_EQ(13, blocks[inside].start_x);
+  EXPECT_EQ(14, blocks[inside].end_x);
+  EXPECT_EQ(3, blocks[other].start_x);
+  EXPECT_EQ(4, blocks[other].end_x);
+}
+
 TEST(ActionCtxtTest, closing) {
   action_context ctxt;
 
