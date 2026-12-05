@@ -37,6 +37,13 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.50] - 2026-12-04
+### Added
+- `polybar --list-actions [BAR]` and `polybar-msg --list-actions [PID]` print the actions of the modules as `NAME.ACTION` (`i3.next`, `date.toggle`, `i3.focus.` for one that takes data), from a table of each module type's actions that a unit test keeps in step with what the modules register.
+
+### Changed
+- `polybar-msg action '#` completes whole actions (`#date.toggle`), not only `#MODULE.`.
+
 ## [3.7.2-nh.49] - 2026-12-04
 ### Added
 - `polybar-msg --list-modules [PID]` prints the modules the running bars show, each read with that bar's own `-c` config, bar name and environment, so module lists set from environment variables (`modules-left = ${env:...}`) are found.
