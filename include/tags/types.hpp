@@ -71,6 +71,9 @@ namespace tags {
     attr_activation activation;
   };
 
+  /// tag.font of a %{T:name} tag; element.data holds the name
+  static constexpr int FONT_NAMED = -1;
+
   struct tag {
     tag_type type;
     tag_subtype subtype;

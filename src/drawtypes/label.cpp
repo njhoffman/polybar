@@ -4,6 +4,7 @@
 #include <cmath>
 #include <utility>
 
+#include "components/font_slots.hpp"
 #include "utils/string.hpp"
 
 POLYBAR_NS
@@ -431,7 +432,7 @@ namespace drawtypes {
         conf.get(section, name + "-background", rgba{}),
         conf.get(section, name + "-underline", rgba{}),
         conf.get(section, name + "-overline", rgba{}),
-        conf.get(section, name + "-font", 0),
+        font_slots::index_of(conf, conf.get<string>(section, name + "-font", "0")),
         padding,
         margin,
         minlen,

@@ -25,6 +25,21 @@ namespace tags {
   dispatch::dispatch(const logger& logger, action_context& action_ctxt) : m_log(logger), m_action_ctxt(action_ctxt) {}
 
   /**
+   * The index of the font the bar names name; the default font (0), with a
+   * warning once per name, when it names none
+   */
+  int dispatch::named_font(const bar_settings& bar, const string& name) {
+    auto it = bar.font_slots.find(name);
+    if (it != bar.font_slots.end()) {
+      return it->second;
+    }
+    if (m_unknown_fonts.insert(name).second) {
+      m_log.warn("%%{T:%s}: the bar has no font-%s; using the default font", name, name);
+    }
+    return 0;
+  }
+
+  /**
    * Process input string
    */
   void dispatch::parse(const bar_settings& bar, renderer_interface& renderer, const string&& data) {
@@ -60,7 +75,7 @@ namespace tags {
                 m_ctxt->apply_fg(el.tag_data.color);
                 break;
               case tags::syntaxtag::T:
-                m_ctxt->apply_font(el.tag_data.font);
+                m_ctxt->apply_font(el.tag_data.font == FONT_NAMED ? named_font(bar, el.data) : el.tag_data.font);
                 break;
               case tags::syntaxtag::O:
                 handle_offset(renderer, el.tag_data.offset);

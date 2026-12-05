@@ -125,7 +125,10 @@ namespace tags {
     void parse_single_tag_content();
 
     color_value parse_color();
-    int parse_fontindex();
+    /**
+     * The index of a %{Tn} tag; FONT_NAMED with name set for %{T:name}
+     */
+    int parse_fontindex(string& name);
     extent_val parse_offset();
     controltag parse_control();
     std::pair<action_value, string> parse_action();

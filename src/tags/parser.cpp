@@ -1,6 +1,7 @@
 #include "tags/parser.hpp"
 
 #include <cassert>
+#include <algorithm>
 #include <cctype>
 
 #include "utils/units.hpp"
@@ -282,7 +283,7 @@ namespace tags {
         tag_data.color = parse_color();
         break;
       case 'T':
-        tag_data.font = parse_fontindex();
+        tag_data.font = parse_fontindex(e.data);
         break;
       case 'O':
         tag_data.offset = parse_offset();
@@ -326,11 +327,23 @@ namespace tags {
     return ret;
   }
 
-  int parser::parse_fontindex() {
+  int parser::parse_fontindex(string& name) {
     string s = get_tag_value();
 
     if (s.empty() || s == "-") {
       return 0;
+    }
+
+    // %{T:name}: a font the bar names (font-name = ...)
+    if (s[0] == ':') {
+      name = s.substr(1);
+      bool valid = !name.empty() && std::all_of(name.begin(), name.end(), [](char c) {
+        return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-';
+      });
+      if (!valid) {
+        throw font_error(s, "Font name is empty or has characters other than letters, digits, '_' and '-'");
+      }
+      return FONT_NAMED;
     }
 
     try {

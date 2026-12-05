@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "components/config.hpp"
+#include "components/font_slots.hpp"
 #include "components/renderer.hpp"
 #include "components/screen.hpp"
 #include "components/types.hpp"
@@ -192,6 +193,8 @@ bar::bar(connection& conn, signal_emitter& emitter, const config& config, const 
 
     m_log.info("Configured DPI = %gx%g", dpi_x, dpi_y);
   }
+
+  m_opts.font_slots = font_slots::of(m_conf);
 
   // Load configuration values
 

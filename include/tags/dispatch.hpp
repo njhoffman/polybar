@@ -1,5 +1,7 @@
 #pragma once
 
+#include <set>
+
 #include "common.hpp"
 #include "components/renderer_interface.hpp"
 #include "components/types.hpp"
@@ -35,12 +37,14 @@ namespace tags {
     void handle_offset(renderer_interface& renderer, extent_val offset);
     void handle_alignment(renderer_interface& renderer, alignment a);
     void handle_control(renderer_interface& renderer, controltag ctrl);
+    int named_font(const bar_settings& bar, const string& name);
 
    private:
     const logger& m_log;
 
     unique_ptr<context> m_ctxt;
     action_context& m_action_ctxt;
+    std::set<string> m_unknown_fonts;
   };
 } // namespace tags
 

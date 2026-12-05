@@ -75,6 +75,13 @@ class TestableTagParser : public parser {
     EXPECT_EQ(exp, current.tag_data.font);
   }
 
+  void expect_font_named(const string& exp) {
+    set_current();
+    assert_format(syntaxtag::T);
+    EXPECT_EQ(tags::FONT_NAMED, current.tag_data.font);
+    EXPECT_EQ(exp, current.data);
+  }
+
   void expect_offset_pixel(int exp) {
     set_current();
     assert_format(syntaxtag::O);
@@ -336,6 +343,14 @@ TEST_F(TagParserTest, font) {
   p.setup_parser_test("%{T123}");
   p.expect_font(123);
   p.expect_done();
+  p.setup_parser_test("%{T:small}");
+  p.expect_font_named("small");
+  p.expect_done();
+
+  p.setup_parser_test("%{T:icons_2-x}a");
+  p.expect_font_named("icons_2-x");
+  p.expect_text("a");
+  p.expect_done();
 }
 
 TEST_F(TagParserTest, offset) {
@@ -459,6 +474,8 @@ vector<exception_test> parse_error_test = {
     {"%{T-abc}", exc::FONT},
     {"%{T12a}", exc::FONT},
     {"%{Tabc}", exc::FONT},
+    {"%{T:}", exc::FONT},
+    {"%{T:a.b}", exc::FONT},
     {"%{?u", exc::TAG},
     {"%{PRabc}", exc::CTRL},
     {"%{P}", exc::CTRL},

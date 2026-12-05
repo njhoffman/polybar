@@ -1,9 +1,11 @@
 #include "components/renderer.hpp"
 
+#include <algorithm>
 #include <cassert>
 
 #include "cairo/context.hpp"
 #include "components/config.hpp"
+#include "components/font_slots.hpp"
 #include "events/signal.hpp"
 #include "events/signal_emitter.hpp"
 #include "events/signal_receiver.hpp"
@@ -119,6 +121,16 @@ renderer::renderer(connection& conn, signal_emitter& sig, const config& conf, co
     if (fonts.empty()) {
       m_log.warn("No fonts specified, using fallback font \"fixed\"");
       fonts.emplace_back("fixed");
+    }
+
+    // the named fonts (font-NAME) after the numbered ones, at the indexes font_slots gives them
+    vector<std::pair<int, string>> named;
+    for (const auto& slot : m_bar.font_slots) {
+      named.emplace_back(slot.second, slot.first);
+    }
+    std::sort(named.begin(), named.end());
+    for (const auto& slot : named) {
+      fonts.push_back(m_conf.get<string>(m_conf.section(), "font-" + slot.second));
     }
 
     for (const auto& f : fonts) {

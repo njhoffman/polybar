@@ -2,6 +2,7 @@
 
 #include <csignal>
 
+#include "components/font_slots.hpp"
 #include "drawtypes/iconset.hpp"
 #include "drawtypes/label.hpp"
 #include "drawtypes/progressbar.hpp"
@@ -51,7 +52,8 @@ namespace modules {
       mod_format->padding = m_conf.get(name(), FORMAT_ONLINE + "-padding"s, mod_format->padding);
       mod_format->margin = m_conf.get(name(), FORMAT_ONLINE + "-margin"s, mod_format->margin);
       mod_format->offset = m_conf.get(name(), FORMAT_ONLINE + "-offset"s, mod_format->offset);
-      mod_format->font = m_conf.get(name(), FORMAT_ONLINE + "-font"s, mod_format->font);
+      mod_format->font = font_slots::index_of(
+          m_conf, m_conf.get<string>(name(), FORMAT_ONLINE + "-font"s, to_string(mod_format->font)));
 
       try {
         mod_format->prefix = load_label(m_conf, name(), FORMAT_ONLINE + "-prefix"s);

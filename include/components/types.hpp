@@ -2,6 +2,7 @@
 
 #include <xcb/xcb.h>
 
+#include <map>
 #include <string>
 #include <unordered_map>
 
@@ -192,6 +193,9 @@ struct bar_settings {
 
   double dpi_x{0.};
   double dpi_y{0.};
+
+  /// The bar's named fonts (font-NAME) and their %{T} indexes, see font_slots
+  std::map<string, int> font_slots;
 
   position pos{0, 0};
   position offset{0, 0};

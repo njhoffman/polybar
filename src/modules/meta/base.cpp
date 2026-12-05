@@ -3,6 +3,7 @@
 #include <cctype>
 #include <utility>
 
+#include "components/font_slots.hpp"
 #include "components/builder.hpp"
 #include "drawtypes/animation.hpp"
 #include "drawtypes/label.hpp"
@@ -133,7 +134,8 @@ namespace modules {
     format->padding = m_conf.get(m_modname, name + "-padding", formatdef("padding", format->padding));
     format->margin = m_conf.get(m_modname, name + "-margin", formatdef("margin", format->margin));
     format->offset = m_conf.get(m_modname, name + "-offset", formatdef("offset", format->offset));
-    format->font = m_conf.get(m_modname, name + "-font", formatdef("font", format->font));
+    format->font = font_slots::index_of(
+        m_conf, m_conf.get<string>(m_modname, name + "-font", formatdef("font", to_string(format->font))));
 
     try {
       format->prefix = load_label(m_conf, m_modname, name + "-prefix");

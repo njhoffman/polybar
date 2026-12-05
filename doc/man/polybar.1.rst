@@ -142,7 +142,8 @@ DIAGNOSTICS
 A character that none of the bar's fonts can draw is logged once as a
 warning ("Dropping unmatched character"). A glyph the font selected with
 ``%{Tn}`` lacks, drawn with another font instead, is logged once at the
-notice level, naming both fonts; so is a ``%{Tn}`` beyond the bar's fonts.
+notice level, naming both fonts; so is a ``%{Tn}`` beyond the bar's fonts,
+and a ``%{T:NAME}`` naming a font the bar does not define (``font-NAME``).
 
 AUTHORS
 -------
