@@ -39,6 +39,11 @@ item); history: `CHANGELOG.md` (fork releases sit between upstream's
 
 ## Build and test
 
+`just` lists the recipes: `build`, `test` (unit tests through test-progress),
+`test-x11`, `release`, `bench`, `man [PAGE]`, `completions [BIN]` (writes the
+zsh/bash/fish scripts a build generates into your dirs), `install [REF]` (the
+recipe, newest fork tag by default), `relaunch`, `version`, `unpushed`. By hand:
+
 ```sh
 # build dirs go under build/ (the only ignored one)
 # unit tests (googletest v1.18.0, needs CMake 3.16+)

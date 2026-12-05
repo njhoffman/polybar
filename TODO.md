@@ -84,6 +84,20 @@ Found while adding the config's gpu sparkline and steadying the cpu label (`~/.c
 - [ ] **Compare the user's bars before and after the fallback order change.** (p3) [test] 3.7.2-nh.46 tries the fonts after `%{Tn}` in config order; glyphs present in several fallback fonts may now come from an earlier one.
     Run both bars of `~/.config/polybar` with nh.45 and nh.46 on Xvfb (as `bench/modules.py` does) and diff screenshots, or read the new `has no glyph for` notices from a real bar's log after installing.
 
+## 11. Command line, docs and tooling (2026-12-04)
+
+- [x] **A justfile.** (p2) [chore] Build, test through test-progress, x11 checks, bench, man, completions, install through the recipe. Done in 3.7.2-nh.47.
+- [x] **Informative, colored `--help`.** (p2) [feature] Grouped options, examples, files and environment, colored like notifyd's, for polybar and polybar-msg (`utils/cli_help`, `components/cli`). Done in 3.7.2-nh.47.
+- [x] **Man pages for the fork's options.** (p2) [docs] `doc/man/polybar.1.rst` and `polybar-msg.1.rst`: `--list-*`, `--completion`, examples, environment, font diagnostics. Done in 3.7.2-nh.47.
+- [x] **Completions that read the config.** (p2) [feature] `--completion zsh|bash|fish` for both binaries, installed by `cmake --install`; bar names, keys, modules and PIDs come from `--list-bars`, `--list-keys`, `--list-modules`, `--list-pids`. Done in 3.7.2-nh.47.
+    zsh and bash were driven with real compsys (zpty) and simulated COMP_WORDS against the user's config.
+- [ ] **Check the fish completions in fish.** (p2) [test] fish is not installed on minerva, so the fish scripts were checked only by the unit tests (their text), never run.
+    `sudo apt install fish`, then `fish -n` both scripts and `complete -C 'polybar -l '`, `'polybar top-powerline -d font'`, `'polybar-msg -p '`, `'polybar-msg action '`. Watch `__polybar_msg_at` and `__polybar_cfg`.
+- [ ] **Action names in `polybar-msg action` completion.** (p3) [feature] It completes `#MODULE.` only; the actions each module type takes (`#date.toggle`, `#i3.next`) are not offered.
+    The module types' action names are constants in `include/modules/*.hpp` (`EVENT_*`); a `--list-actions [BAR]` printing `MODULE.ACTION` from each module's type would let the scripts offer them.
+- [ ] **Modules of the bar `-p` names.** (p3) [feature] `polybar-msg -p PID action` completes the default config's modules, not those of that bar's `-c` config.
+    The bar's command line is in `/proc/PID/cmdline` (`--list-pids` already prints it); pass its `-c` to `--list-modules`.
+
 ## Completed
 
 ### 1. Release and versioning (completed 2026-12-02)

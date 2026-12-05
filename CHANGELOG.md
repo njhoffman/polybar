@@ -37,6 +37,21 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.47] - 2026-12-04
+### Added
+- `polybar --completion zsh|bash|fish` and `polybar-msg --completion zsh|bash|fish` print completion scripts that read the config as you type: bar names (`--list-bars`, so included files and `-c` count), the keys `-d` prints, module names for `polybar-msg action '#MODULE.'` and `hook`, and running bars' PIDs with their command lines for `-p`. `cmake --install` now installs these for all three shells (fish into `share/fish/vendor_completions.d`) in place of the static `contrib/` files, so the provision recipe installs them too.
+- `polybar --list-bars`, `--list-keys [BAR]` (the bar's keys, inherited ones too) and `--list-modules [BAR]` (the bar's modules, or every `[module/NAME]` without a bar); none of them needs X. `polybar-msg --list-pids` prints the bars that take messages.
+- A `justfile`: build, test (through test-progress), x11 checks, benchmarks, man pages, completions, install through the recipe, relaunch.
+
+### Changed
+- `--help` of polybar and polybar-msg: options grouped by purpose, examples, the config search path and the environment, colored on a terminal like notifyd's (`NO_COLOR` turns colors off, `FORCE_COLOR` on).
+- A long option takes its value as the next argument too: `--config FILE` works like `--config=FILE`.
+- The man pages describe the new options, with examples, the environment and the font log messages of nh.46.
+- An unrecognized argument prints a pointer to `--help` instead of the whole usage.
+
+### Fixed
+- Without `-c`, a directory at `~/.config/polybar/config` (where many configs keep their included files) was taken as the config file and every bar failed to start; directories are skipped now.
+
 ## [3.7.2-nh.46] - 2026-12-04
 ### Changed
 - A glyph that the font asked for with `%{Tn}` lacks is logged once (notice level) with the font that drew it instead, e.g. `font-12 (%{T13}) has no glyph for '▁' (U+2581); drawing it with font-0`. Text in the default font falls back silently as before.
