@@ -6,6 +6,7 @@
 #include <set>
 
 #include "common.hpp"
+#include "utils/string.hpp"
 
 POLYBAR_NS
 
@@ -54,6 +55,13 @@ namespace utils {
   vector<size_t> font_order(size_t count, int preferred);
 
   /**
+   * @brief The bytes of utf8 that none of chars (its decoded characters) covers:
+   * the invalid ones, each distinct byte once in ascending order as hex ("c3 e9").
+   * Empty when every byte is covered.
+   */
+  string invalid_utf8_bytes(const string& utf8, const string_util::unicode_charlist& chars);
+
+  /**
    * @brief Remembers the font warnings already given, so each is logged once
    *
    * Each method returns true the first time it sees its key.
@@ -66,11 +74,14 @@ namespace utils {
     bool fallback(int preferred, uint32_t codepoint);
     /// A %{Tn} beyond the bar's fonts
     bool missing_font(int index);
+    /// Text with these invalid UTF-8 bytes (as invalid_utf8_bytes gives them)
+    bool invalid_utf8(const string& bytes);
 
    private:
     std::set<uint32_t> m_unmatched;
     std::set<std::pair<int, uint32_t>> m_fallback;
     std::set<int> m_missing;
+    std::set<string> m_invalid;
   };
 } // namespace utils
 } // namespace cairo

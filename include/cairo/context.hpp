@@ -169,16 +169,12 @@ namespace cairo {
       string_util::unicode_charlist chars;
       bool valid = string_util::utf8_to_ucs4(utf8, chars);
 
-      // The conversion already removed any invalid chunks. We should probably log a warning though.
+      // The conversion already removed any invalid chunks: say so once per set of bad bytes
       if (!valid) {
-        sstream hex;
-        hex << std::hex << std::setw(2) << std::setfill('0');
-
-        for(const char& c: utf8) {
-          hex << (static_cast<int>(c) & 0xff) << " ";
+        string bad = utils::invalid_utf8_bytes(utf8, chars);
+        if (m_warnings.invalid_utf8(bad)) {
+          m_log.warn("Dropping invalid UTF-8 bytes (%s) in '%s' (warned once per set of bytes)", bad, utf8);
         }
-
-        m_log.warn("Dropping invalid parts of UTF8 text '%s' %s", utf8, hex.to_string());
       }
 
       while (!chars.empty()) {

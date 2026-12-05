@@ -98,6 +98,29 @@ namespace utils {
     return order;
   }
 
+  string invalid_utf8_bytes(const string& utf8, const string_util::unicode_charlist& chars) {
+    vector<bool> covered(utf8.size(), false);
+    for (const auto& c : chars) {
+      for (int i = 0; i < c.length && static_cast<size_t>(c.offset + i) < utf8.size(); i++) {
+        covered[c.offset + i] = true;
+      }
+    }
+    std::set<unsigned char> bad;
+    for (size_t i = 0; i < utf8.size(); i++) {
+      if (!covered[i]) {
+        bad.insert(static_cast<unsigned char>(utf8[i]));
+      }
+    }
+    string out;
+    static const char* digits = "0123456789abcdef";
+    for (unsigned char b : bad) {
+      out += (out.empty() ? "" : " ");
+      out += digits[b >> 4];
+      out += digits[b & 0xf];
+    }
+    return out;
+  }
+
   bool font_warnings::unmatched(uint32_t codepoint) {
     return m_unmatched.insert(codepoint).second;
   }
@@ -108,6 +131,10 @@ namespace utils {
 
   bool font_warnings::missing_font(int index) {
     return m_missing.insert(index).second;
+  }
+
+  bool font_warnings::invalid_utf8(const string& bytes) {
+    return m_invalid.insert(bytes).second;
   }
 } // namespace utils
 } // namespace cairo

@@ -64,3 +64,37 @@ TEST(FontWarnings, kindsAreIndependent) {
   EXPECT_TRUE(w.missing_font(20));
   EXPECT_TRUE(w.fallback(20, 20));
 }
+
+namespace {
+  string bad_bytes(const string& text) {
+    string_util::unicode_charlist chars;
+    (void)string_util::utf8_to_ucs4(text, chars);
+    return utils::invalid_utf8_bytes(text, chars);
+  }
+}  // namespace
+
+TEST(InvalidUtf8Bytes, validTextHasNone) {
+  EXPECT_EQ("", bad_bytes("plain"));
+  EXPECT_EQ("", bad_bytes("caf\xc3\xa9 \xe2\x96\x81"));
+  EXPECT_EQ("", bad_bytes(""));
+}
+
+TEST(InvalidUtf8Bytes, strayBytes) {
+  // Latin-1 e-acute, and a byte that never starts UTF-8
+  EXPECT_EQ("e9", bad_bytes("caf\xe9"));
+  EXPECT_EQ("ff", bad_bytes("a\xff" "b\xff"));
+  // each byte once, ascending
+  EXPECT_EQ("e9 ff", bad_bytes("\xff" "x\xe9" "y\xff"));
+}
+
+TEST(InvalidUtf8Bytes, truncatedSequence) {
+  // a three-byte lead with one continuation byte, then ASCII
+  EXPECT_EQ("82 e2", bad_bytes("\xe2\x82" "a"));
+}
+
+TEST(FontWarnings, invalidUtf8OncePerByteSet) {
+  utils::font_warnings w;
+  EXPECT_TRUE(w.invalid_utf8("e9"));
+  EXPECT_FALSE(w.invalid_utf8("e9"));
+  EXPECT_TRUE(w.invalid_utf8("e9 ff"));
+}
