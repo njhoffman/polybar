@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.53] - 2026-12-04
+### Added
+- `format-minwidth = 120px` (or `pt`) pads a format to at least that width as it is drawn, which `label-minlen` cannot do for text mixing fonts or icons; `format-minwidth-align = left|center|right` places the contents in it. The padding takes the format's colors and clickable areas move with their contents. Scripts can print the tag it writes, `%{W<width>[:l|c|r]}...%{W-}` (see the Minimum width page).
+
 ## [3.7.2-nh.52] - 2026-12-04
 ### Added
 - History graphs: `<graph-load>` (cpu), `<graph-used>` and `<graph-swap-used>` (memory) draw the last `NAME-history` samples (8 by default), oldest first, each with the ramp level (`NAME-0..N`) of its own value, so per-level colors color each sample; `NAME-empty` fills the slots without a sample yet and `NAME-spacing` separates them. A sparkline without a script (see the History graphs page).
