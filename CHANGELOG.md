@@ -37,6 +37,15 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.46] - 2026-12-04
+### Changed
+- A glyph that the font asked for with `%{Tn}` lacks is logged once (notice level) with the font that drew it instead, e.g. `font-12 (%{T13}) has no glyph for '▁' (U+2581); drawing it with font-0`. Text in the default font falls back silently as before.
+- A `%{Tn}` beyond the bar's fonts is logged once as a warning; the text still uses the default font.
+
+### Fixed
+- "Dropping unmatched character" is logged once per character, not each time the text is drawn (an xwindow title with one missing glyph grew a log to 43 MB).
+- With `%{Tn}`, the remaining fonts are tried in config order. Before, the asked-for font swapped places with font-0, so `%{T13}` tried font-12, font-1 ... font-11, font-0, font-13. Text whose glyphs exist in several fallback fonts may now be drawn with an earlier one.
+
 ## [3.7.2-nh.45] - 2026-12-04
 ### Changed
 - Development notes only (`CLAUDE.md`), no change to polybar: GitHub Actions does run on the fork (CI on every push, the Release Workflow on a published release); `~/git/polybar` on minerva links to the fork; installing with the recipe builds `origin/master`, so an unpushed release needs `POLYBAR_REF`, and the bars are relaunched through i3.

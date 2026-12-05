@@ -65,7 +65,7 @@ i3-msg takes `--no-startup-id` as its own) starts them as i3 does at login.
 ### X11 checks (Xvfb)
 
 Configure with `-DBUILD_X11_TESTS=ON` and run `ctest -L x11` (after `make
-all_x11_tests`) for the ten that need no special setup. With the option on, a
+all_x11_tests`) for the eleven that need no special setup. With the option on, a
 plain `ctest` runs them too; `ctest -LE x11` leaves them out. Each script also
 runs by hand:
 
@@ -82,7 +82,8 @@ runs by hand:
 `tests/x11/reload_clicks.sh POLYBAR [RELOADS]` (`WM=i3` for an i3 on the display) and
 `tests/x11/alignment_reentry.sh POLYBAR` and
 `tests/x11/network_missing_iface.sh POLYBAR` and
-`tests/x11/active_monitor.sh POLYBAR` run a bar on Xvfb and print
+`tests/x11/active_monitor.sh POLYBAR` and
+`tests/x11/font_fallback.sh POLYBAR` (needs DejaVu Sans) run a bar on Xvfb and print
 `ok` or `FAIL`; `tests/x11/xprops.py` sets EWMH root properties and reads event
 masks and pixmap counts (X-Resource), and `window TITLE` maps a titled window, `pixel X Y` prints a screen color, `desktop N` and `viewports X Y...` set the current desktop and its monitors, `opacity WIN` reads `_NET_WM_WINDOW_OPACITY`. They need Xvfb, xdotool, xterm and
 python3-xlib (all on minerva). Run them against an old binary first to see them
