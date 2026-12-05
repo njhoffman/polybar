@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.51] - 2026-12-04
+### Added
+- Named fonts: a bar's `font-NAME = PATTERN;OFFSET` keys load after its numbered fonts, and `%{T:NAME}`, `label-font = NAME` and `format-font = NAME` select them, so a module shared by bars with different font lists can mean the same font in each. A name the bar does not define draws in the default font with a warning (see the Fonts page).
+
 ## [3.7.2-nh.50] - 2026-12-04
 ### Added
 - `polybar --list-actions [BAR]` and `polybar-msg --list-actions [PID]` print the actions of the modules as `NAME.ACTION` (`i3.next`, `date.toggle`, `i3.focus.` for one that takes data), from a table of each module type's actions that a unit test keeps in step with what the modules register.
