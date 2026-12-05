@@ -37,6 +37,13 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.49] - 2026-12-04
+### Added
+- `polybar-msg --list-modules [PID]` prints the modules the running bars show, each read with that bar's own `-c` config, bar name and environment, so module lists set from environment variables (`modules-left = ${env:...}`) are found.
+
+### Changed
+- `polybar-msg action '#` and `hook` complete the modules of the running bars, and with `-p PID` those of that bar only; the config's `[module/NAME]` sections when no bar runs.
+
 ## [3.7.2-nh.48] - 2026-12-04
 ### Fixed
 - Text with invalid UTF-8 (a script printing a Latin-1 byte) is reported once per set of bad bytes, naming them (`Dropping invalid UTF-8 bytes (e9) in '...'`), instead of on every render with a hex dump of the whole text.

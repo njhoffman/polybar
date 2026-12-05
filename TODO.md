@@ -95,8 +95,8 @@ Found while adding the config's gpu sparkline and steadying the cpu label (`~/.c
     `sudo apt install fish`, then `fish -n` both scripts and `complete -C 'polybar -l '`, `'polybar top-powerline -d font'`, `'polybar-msg -p '`, `'polybar-msg action '`. Watch `__polybar_msg_at` and `__polybar_cfg`.
 - [ ] **Action names in `polybar-msg action` completion.** (p3) [feature] It completes `#MODULE.` only; the actions each module type takes (`#date.toggle`, `#i3.next`) are not offered.
     The module types' action names are constants in `include/modules/*.hpp` (`EVENT_*`); a `--list-actions [BAR]` printing `MODULE.ACTION` from each module's type would let the scripts offer them.
-- [ ] **Modules of the bar `-p` names.** (p3) [feature] `polybar-msg -p PID action` completes the default config's modules, not those of that bar's `-c` config.
-    The bar's command line is in `/proc/PID/cmdline` (`--list-pids` already prints it); pass its `-c` to `--list-modules`.
+- [x] **Modules of the bar `-p` names.** (p3) [feature] `polybar-msg -p PID action` completes the default config's modules, not those of that bar's `-c` config.
+    The bar's command line is in `/proc/PID/cmdline` (`--list-pids` already prints it); pass its `-c` to `--list-modules`. Done in 3.7.2-nh.49 as `polybar-msg --list-modules [PID]`: each running bar's `-c` and bar from `/proc/PID/cmdline` (`cli::parse_invocation`), read with its `/proc/PID/environ`, since the user's bars take their module lists from launch.sh's variables; checked in bash and zsh (zpty) against the two running bars.
 
 ## Completed
 
