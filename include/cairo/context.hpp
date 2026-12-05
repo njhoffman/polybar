@@ -157,12 +157,13 @@ namespace cairo {
       double x, y;
       position(&x, &y);
 
-      // Prioritize the preferred font
-      vector<shared_ptr<font>> fns(m_fonts.begin(), m_fonts.end());
-
-      if (t.font > 0 && t.font <= std::distance(fns.begin(), fns.end())) {
-        std::iter_swap(fns.begin(), fns.begin() + t.font - 1);
+      // The font asked for by %{Tn} first, then the others in config order
+      if (t.font > 0 && static_cast<size_t>(t.font) > m_fonts.size() && m_warnings.missing_font(t.font)) {
+        m_log.warn("%%{T%d} asks for font-%d, but the bar defines %d fonts; using the default font", t.font,
+            t.font - 1, static_cast<int>(m_fonts.size()));
       }
+      const vector<size_t> order = utils::font_order(m_fonts.size(), t.font);
+      const bool preferred = t.font > 0 && static_cast<size_t>(t.font) <= m_fonts.size();
 
       string utf8 = t.contents;
       string_util::unicode_charlist chars;
@@ -182,17 +183,25 @@ namespace cairo {
 
       while (!chars.empty()) {
         auto remaining = chars.size();
-        for (auto&& f : fns) {
+        for (size_t i : order) {
+          const auto& f = m_fonts[i];
           unsigned int matches = 0;
 
           // Match as many glyphs as possible if the default/preferred font
           // is being tested. Otherwise test one glyph at a time against
           // the remaining fonts. Roll back to the top of the font list
           // when a glyph has been found.
-          if (f == fns.front() && (matches = f->match(chars)) == 0) {
+          if (i == order.front() && (matches = f->match(chars)) == 0) {
             continue;
-          } else if (f != fns.front() && (matches = f->match(chars.front())) == 0) {
+          } else if (i != order.front() && (matches = f->match(chars.front())) == 0) {
             continue;
+          }
+
+          if (preferred && i != order.front() && m_warnings.fallback(t.font, chars.front().codepoint)) {
+            std::array<char, 5> unicode{};
+            string_util::ucs4_to_utf8(unicode, chars.front().codepoint);
+            m_log.notice("font-%d (%%{T%d}) has no glyph for '%s' (U+%04x); drawing it with font-%d", t.font - 1, t.font,
+                unicode.data(), chars.front().codepoint, static_cast<int>(i));
           }
 
           string subset;
@@ -247,9 +256,12 @@ namespace cairo {
           continue;
         }
 
-        std::array<char, 5> unicode{};
-        string_util::ucs4_to_utf8(unicode, chars.begin()->codepoint);
-        m_log.warn("Dropping unmatched character '%s' (U+%04x) in '%s'", unicode.data(), chars.begin()->codepoint, t.contents);
+        if (m_warnings.unmatched(chars.begin()->codepoint)) {
+          std::array<char, 5> unicode{};
+          string_util::ucs4_to_utf8(unicode, chars.begin()->codepoint);
+          m_log.warn("Dropping unmatched character '%s' (U+%04x) in '%s' (warned once per character)", unicode.data(),
+              chars.begin()->codepoint, t.contents);
+        }
         utf8.erase(chars.begin()->offset, chars.begin()->length);
         for (auto&& c : chars) {
           c.offset -= chars.begin()->length;
@@ -383,6 +395,7 @@ namespace cairo {
     vector<shared_ptr<font>> m_fonts;
     std::deque<pair<double, double>> m_points;
     int m_activegroups{0};
+    utils::font_warnings m_warnings;
 
    private:
     const double degree = M_PI / 180.0;

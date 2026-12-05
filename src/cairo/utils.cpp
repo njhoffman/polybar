@@ -82,6 +82,33 @@ namespace utils {
     auto it = modes.find(mode);
     return it != modes.end() ? it->second : fallback;
   }
+
+  vector<size_t> font_order(size_t count, int preferred) {
+    vector<size_t> order;
+    order.reserve(count);
+    bool in_range = preferred > 0 && static_cast<size_t>(preferred) <= count;
+    if (in_range) {
+      order.push_back(preferred - 1);
+    }
+    for (size_t i = 0; i < count; i++) {
+      if (!in_range || i != static_cast<size_t>(preferred - 1)) {
+        order.push_back(i);
+      }
+    }
+    return order;
+  }
+
+  bool font_warnings::unmatched(uint32_t codepoint) {
+    return m_unmatched.insert(codepoint).second;
+  }
+
+  bool font_warnings::fallback(int preferred, uint32_t codepoint) {
+    return m_fallback.emplace(preferred, codepoint).second;
+  }
+
+  bool font_warnings::missing_font(int index) {
+    return m_missing.insert(index).second;
+  }
 } // namespace utils
 } // namespace cairo
 

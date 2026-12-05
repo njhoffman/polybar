@@ -2,6 +2,9 @@
 
 #include <cairo/cairo-ft.h>
 
+#include <cstdint>
+#include <set>
+
 #include "common.hpp"
 
 POLYBAR_NS
@@ -41,6 +44,34 @@ namespace utils {
    * @see <cairo/cairo.h>
    */
   cairo_operator_t str2operator(const string& mode, cairo_operator_t fallback);
+
+  /**
+   * @brief Order in which a text block tries the bar's fonts
+   *
+   * The font its %{Tn} asks for (1-based, 0 for the default) comes first, then
+   * the others in config order. An index out of range gives config order.
+   */
+  vector<size_t> font_order(size_t count, int preferred);
+
+  /**
+   * @brief Remembers the font warnings already given, so each is logged once
+   *
+   * Each method returns true the first time it sees its key.
+   */
+  class font_warnings {
+   public:
+    /// A character no font can draw
+    bool unmatched(uint32_t codepoint);
+    /// A character the font asked for by %{Tn} cannot draw, drawn by another
+    bool fallback(int preferred, uint32_t codepoint);
+    /// A %{Tn} beyond the bar's fonts
+    bool missing_font(int index);
+
+   private:
+    std::set<uint32_t> m_unmatched;
+    std::set<std::pair<int, uint32_t>> m_fallback;
+    std::set<int> m_missing;
+  };
 } // namespace utils
 } // namespace cairo
 
