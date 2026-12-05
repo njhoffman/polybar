@@ -11,6 +11,9 @@
 
 #include "common.hpp"
 #include "components/cli.hpp"
+#include "components/config.hpp"
+#include "components/config_parser.hpp"
+#include "components/logger.hpp"
 #include "components/eventloop.hpp"
 #include "ipc/decoder.hpp"
 #include "ipc/encoder.hpp"
@@ -78,6 +81,92 @@ static vector<string> get_sockets() {
   sockets.erase(new_end, sockets.end());
 
   return sockets;
+}
+
+/*
+ * The PIDs of the bars with a live IPC socket (read only, see list_pids).
+ */
+static vector<int> live_pids() {
+  vector<int> pids;
+  for (const auto& path : file_util::glob(ipc::get_glob_socket_path())) {
+    int pid = ipc::get_pid_from_socket(path);
+    if (pid > 0 && file_util::exists("/proc/" + to_string(pid))) {
+      pids.push_back(pid);
+    }
+  }
+  return pids;
+}
+
+// the NUL separated strings of a /proc file (cmdline, environ)
+static vector<string> read_nul_list(const string& path) {
+  std::ifstream in(path, std::ios::binary);
+  string all{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+  vector<string> items;
+  size_t start = 0;
+  for (size_t i = 0; i < all.size(); i++) {
+    if (all[i] == '\0') {
+      items.push_back(all.substr(start, i - start));
+      start = i + 1;
+    }
+  }
+  if (start < all.size()) {
+    items.push_back(all.substr(start));
+  }
+  return items;
+}
+
+/*
+ * --list-modules [PID]: the modules each running bar (PID's only) shows: its
+ * config and bar from its command line, read with its environment (bars may
+ * take their module lists from it) and from its working directory. Fails when
+ * no bar could be read, so completions can fall back to the config.
+ */
+static int list_modules(const string& only) {
+  vector<int> pids = live_pids();
+  if (!only.empty()) {
+    pids.erase(std::remove_if(pids.begin(), pids.end(), [&](int p) { return to_string(p) != only; }), pids.end());
+  }
+  logger quiet{loglevel::NONE};
+  vector<string> printed;
+  bool read_any = false;
+  for (int pid : pids) {
+    string proc = "/proc/" + to_string(pid);
+    vector<string> args = read_nul_list(proc + "/cmdline");
+    vector<string> env = read_nul_list(proc + "/environ");
+    if (args.empty()) {
+      continue;
+    }
+    args.erase(args.begin());
+    try {
+      auto inv = cli::parse_invocation(args);
+      clearenv();
+      for (const auto& e : env) {
+        auto eq = e.find('=');
+        if (eq != string::npos) {
+          setenv(e.substr(0, eq).c_str(), e.substr(eq + 1).c_str(), 1);
+        }
+      }
+      string path = inv.config.empty() ? file_util::get_config_path() : inv.config;
+      if (!path.empty() && path[0] != '/') {
+        char cwd[4096];
+        ssize_t n = readlink((proc + "/cwd").c_str(), cwd, sizeof(cwd) - 1);
+        if (n > 0) {
+          path = string(cwd, n) + "/" + path;
+        }
+      }
+      config conf = config_parser{quiet, move(path)}.parse(inv.bar);
+      read_any = true;
+      for (const auto& name : conf.modules()) {
+        if (std::find(printed.begin(), printed.end(), name) == printed.end()) {
+          printed.push_back(name);
+          printf("%s\n", name.c_str());
+        }
+      }
+    } catch (const std::exception&) {
+      continue;
+    }
+  }
+  return read_any ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 /*
@@ -220,6 +309,10 @@ int run(int argc, char** argv) {
 
   if (!args.empty() && args[0] == "--list-pids") {
     return list_pids();
+  }
+
+  if (!args.empty() && args[0] == "--list-modules") {
+    return list_modules(args.size() > 1 ? args[1] : "");
   }
 
   // --completion SHELL or --completion=SHELL

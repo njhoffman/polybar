@@ -138,3 +138,32 @@ TEST(Cli, completionRejectsUnknown) {
   EXPECT_THROW(cli::completion("polybar", "tcsh"), std::invalid_argument);
   EXPECT_THROW(cli::completion("other", "zsh"), std::invalid_argument);
 }
+
+TEST(Cli, parseInvocation) {
+  auto inv = cli::parse_invocation({"-l", "warning", "-r", "-c", "/home/u/bars.ini", "top"});
+  EXPECT_EQ("/home/u/bars.ini", inv.config);
+  EXPECT_EQ("top", inv.bar);
+
+  inv = cli::parse_invocation({"--config=rel.ini", "--reload", "bottom"});
+  EXPECT_EQ("rel.ini", inv.config);
+  EXPECT_EQ("bottom", inv.bar);
+
+  inv = cli::parse_invocation({"--config", "x.ini"});
+  EXPECT_EQ("x.ini", inv.config);
+  EXPECT_EQ("", inv.bar);
+
+  inv = cli::parse_invocation({});
+  EXPECT_EQ("", inv.config);
+  EXPECT_EQ("", inv.bar);
+
+  EXPECT_THROW(cli::parse_invocation({"--bogus"}), command_line::argument_error);
+}
+
+TEST(Cli, msgModulesFallBackToTheConfig) {
+  // the running bars' modules first, polybar --list-modules when none answers
+  EXPECT_TRUE(has(cli::completion("polybar-msg", "zsh"),
+      "$_polybar_msg_cmd --list-modules ${pid:+\"$pid\"} || ${_polybar_msg_cmd%-msg} --list-modules"));
+  EXPECT_TRUE(has(cli::completion("polybar-msg", "bash"),
+      "\"$cmd\" --list-modules ${pid:+\"$pid\"} || \"${cmd%-msg}\" --list-modules"));
+  EXPECT_TRUE(has(cli::completion("polybar-msg", "fish"), "$cmd --list-modules $pid 2>/dev/null\n    or begin"));
+}

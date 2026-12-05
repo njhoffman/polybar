@@ -22,6 +22,22 @@ command_line::options msg_options();
 cli_help::page msg_help(const string& prog);
 
 /**
+ * The config file and bar a polybar command line runs
+ */
+struct invocation {
+  string config; // -c FILE; empty for the default config
+  string bar;    // empty when the config has one bar
+};
+
+/**
+ * What a polybar command line (its arguments, without the program) runs, as
+ * polybar reads it.
+ *
+ * @throws command_line::argument_error, command_line::value_error for arguments polybar rejects
+ */
+invocation parse_invocation(const vector<string>& args);
+
+/**
  * The completion script for polybar ("polybar") or polybar-msg ("polybar-msg")
  * in shell (zsh, bash or fish). Bar names, keys, modules and PIDs are read
  * when completing, from `polybar --list-bars`, `--list-keys`, `--list-modules`

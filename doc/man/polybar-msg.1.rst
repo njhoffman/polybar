@@ -7,6 +7,7 @@ SYNOPSIS
 | **polybar-msg** [*OPTIONS*] **action** *module* *action* [*data*]
 | **polybar-msg** [*OPTIONS*] **cmd** *command*
 | **polybar-msg** **--list-pids**
+| **polybar-msg** **--list-modules** [*PID*]
 | **polybar-msg** **--completion** *shell*
 
 DESCRIPTION
@@ -44,12 +45,21 @@ OPTIONS
    Print the process IDs of the running bars that accept messages, each
    followed by a tab and its command line, and exit.
 
+.. option:: --list-modules [PID]
+
+   Print the modules the running bars show (only the bar with process ID
+   *PID*, when given), one per line, and exit. Each bar's config file and bar
+   name come from its command line, and its config is read with that bar's
+   environment, so module lists taken from environment variables are found.
+   Fails when no running bar could be read.
+
 .. option:: --completion SHELL
 
    Print a completion script for *SHELL* (``zsh``, ``bash`` or ``fish``) and
    exit (``--completion=SHELL`` works too). It completes the commands, the
    **cmd** payloads, process IDs (from **--list-pids**) and module names (from
-   **polybar** ``--list-modules``) as you type.
+   **--list-modules**, for the bar **-p** names; from **polybar**
+   ``--list-modules`` when no bar runs) as you type.
 
 EXAMPLES
 --------
