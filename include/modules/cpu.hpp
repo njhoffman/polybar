@@ -64,6 +64,7 @@ namespace modules {
     static constexpr auto TAG_BAR_LOAD = "<bar-load>";
     static constexpr auto TAG_RAMP_LOAD = "<ramp-load>";
     static constexpr auto TAG_RAMP_LOAD_PER_CORE = "<ramp-coreload>";
+    static constexpr auto TAG_GRAPH_LOAD = "<graph-load>";
     static constexpr auto FORMAT_WARN = "format-warn";
 
     label_t m_label;
@@ -71,6 +72,7 @@ namespace modules {
     progressbar_t m_barload;
     ramp_t m_rampload;
     ramp_t m_rampload_core;
+    graph_t m_graphload;
     spacing_val m_ramp_padding{spacing_type::SPACE, 1U};
 
     vector<cpu_time_t> m_cputimes;

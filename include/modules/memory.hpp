@@ -64,6 +64,8 @@ namespace modules {
     static constexpr const char* TAG_BAR_SWAP_FREE{"<bar-swap-free>"};
     static constexpr const char* TAG_RAMP_SWAP_USED{"<ramp-swap-used>"};
     static constexpr const char* TAG_RAMP_SWAP_FREE{"<ramp-swap-free>"};
+    static constexpr const char* TAG_GRAPH_USED{"<graph-used>"};
+    static constexpr const char* TAG_GRAPH_SWAP_USED{"<graph-swap-used>"};
     static constexpr const char* FORMAT_WARN{"format-warn"};
 
     label_t m_label;
@@ -81,6 +83,8 @@ namespace modules {
     int m_perc_swap_free{0};
     ramp_t m_ramp_swapused;
     ramp_t m_ramp_swapfree;
+    graph_t m_graph_memused;
+    graph_t m_graph_swapused;
   };
 }  // namespace modules
 

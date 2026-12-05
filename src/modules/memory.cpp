@@ -4,6 +4,7 @@
 #include <istream>
 #include <map>
 
+#include "drawtypes/graph.hpp"
 #include "drawtypes/label.hpp"
 #include "drawtypes/progressbar.hpp"
 #include "drawtypes/ramp.hpp"
@@ -23,9 +24,11 @@ namespace modules {
     m_perc_memused_warn = m_conf.get(name(), "warn-percentage", 90);
 
     m_formatter->add(DEFAULT_FORMAT, TAG_LABEL, {TAG_LABEL, TAG_BAR_USED, TAG_BAR_FREE, TAG_RAMP_USED, TAG_RAMP_FREE,
-                                                 TAG_BAR_SWAP_USED, TAG_BAR_SWAP_FREE, TAG_RAMP_SWAP_USED, TAG_RAMP_SWAP_FREE});
+                                                 TAG_BAR_SWAP_USED, TAG_BAR_SWAP_FREE, TAG_RAMP_SWAP_USED, TAG_RAMP_SWAP_FREE,
+                                                 TAG_GRAPH_USED, TAG_GRAPH_SWAP_USED});
     m_formatter->add_optional(FORMAT_WARN, {TAG_LABEL_WARN, TAG_BAR_USED, TAG_BAR_FREE, TAG_RAMP_USED, TAG_RAMP_FREE,
-                                                 TAG_BAR_SWAP_USED, TAG_BAR_SWAP_FREE, TAG_RAMP_SWAP_USED, TAG_RAMP_SWAP_FREE});
+                                                 TAG_BAR_SWAP_USED, TAG_BAR_SWAP_FREE, TAG_RAMP_SWAP_USED, TAG_RAMP_SWAP_FREE,
+                                                 TAG_GRAPH_USED, TAG_GRAPH_SWAP_USED});
 
     if (m_formatter->has(TAG_LABEL)) {
       m_label = load_optional_label(m_conf, name(), TAG_LABEL, "%percentage_used%%");
@@ -56,6 +59,12 @@ namespace modules {
     }
     if(m_formatter->has(TAG_RAMP_SWAP_FREE)) {
       m_ramp_swapfree = load_ramp(m_conf, name(), TAG_RAMP_SWAP_FREE);
+    }
+    if (m_formatter->has(TAG_GRAPH_USED)) {
+      m_graph_memused = load_graph(m_conf, name(), TAG_GRAPH_USED);
+    }
+    if (m_formatter->has(TAG_GRAPH_SWAP_USED)) {
+      m_graph_swapused = load_graph(m_conf, name(), TAG_GRAPH_SWAP_USED);
     }
   }
 
@@ -129,6 +138,12 @@ namespace modules {
     m_perc_memused = kb_total == 0 ? 0 : 100 - m_perc_memfree;
     m_perc_swap_free = memory_util::percentage(kb_swap_free, kb_swap_total);
     m_perc_swap_used = kb_swap_total == 0 ? 0 : 100 - m_perc_swap_free;
+    if (m_graph_memused) {
+      m_graph_memused->push(m_perc_memused);
+    }
+    if (m_graph_swapused) {
+      m_graph_swapused->push(m_perc_swap_used);
+    }
 
     // replace tokens
     const auto replace_tokens = [&](label_t& label) {
@@ -197,6 +212,10 @@ namespace modules {
       builder->node(m_ramp_swapfree->get_by_percentage_with_borders(m_perc_swap_free, 0, m_perc_memused_warn));
     } else if (tag == TAG_RAMP_SWAP_USED) {
       builder->node(m_ramp_swapused->get_by_percentage_with_borders(m_perc_swap_used, 0, m_perc_memused_warn));
+    } else if (tag == TAG_GRAPH_USED) {
+      builder->node(*m_graph_memused);
+    } else if (tag == TAG_GRAPH_SWAP_USED) {
+      builder->node(*m_graph_swapused);
     } else {
       return false;
     }

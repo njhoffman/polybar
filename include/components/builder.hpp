@@ -15,6 +15,9 @@ using namespace drawtypes;
 namespace modules {
   struct module_interface;
 }
+namespace drawtypes {
+  class graph;
+}
 
 class builder {
  public:
@@ -27,6 +30,7 @@ class builder {
   void node(const string& str, int font_index);
   void node(const label_t& label);
   void node_repeat(const label_t& label, size_t n);
+  void node(const drawtypes::graph& graph);
   void offset(extent_val pixels = ZERO_PX_EXTENT);
   void spacing(spacing_val size);
   void font(int index);

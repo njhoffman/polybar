@@ -39,6 +39,8 @@ namespace drawtypes {
   class animation_ticker;
   class iconset;
   using iconset_t = shared_ptr<iconset>;
+  class graph;
+  using graph_t = shared_ptr<graph>;
 } // namespace drawtypes
 
 class builder;

@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "drawtypes/graph.hpp"
 #include "drawtypes/label.hpp"
 #include "utils/actions.hpp"
 #include "utils/color.hpp"
@@ -116,6 +117,26 @@ void builder::node(const string& str, int font_index) {
   font(font_index);
   node(str);
   font_close();
+}
+
+/**
+ * Insert a history graph: one label per slot, oldest first, with the graph's
+ * spacing between them
+ */
+void builder::node(const drawtypes::graph& graph) {
+  auto spacing = graph.spacing();
+  bool first = true;
+  for (const auto& label : graph.labels()) {
+    // slots without a sample and without an empty label take no space
+    if (!label) {
+      continue;
+    }
+    if (!first && spacing) {
+      this->spacing(spacing);
+    }
+    node(label);
+    first = false;
+  }
 }
 
 /**

@@ -129,6 +129,11 @@ also be used to trigger actions:
   interpret the ``#`` as the beginning of the comment and ignore the rest of the
   line.
 
+``polybar --list-actions [BAR]`` prints the actions of a config's modules as
+``NAME.ACTION`` (one taking data ends with a dot: ``i3.focus.``), and
+``polybar-msg --list-actions [PID]`` those of the running bars; the shell
+completions of ``polybar-msg action`` offer them (this fork, 3.7.2-nh.50).
+
 Available Actions
 -----------------
 

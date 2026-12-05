@@ -7,6 +7,7 @@
 
 #include "drawtypes/label.hpp"
 #include "drawtypes/progressbar.hpp"
+#include "drawtypes/graph.hpp"
 #include "drawtypes/ramp.hpp"
 #include "modules/meta/base.inl"
 #include "utils/math.hpp"
@@ -60,8 +61,10 @@ namespace modules {
     m_totalwarn = m_conf.get(name(), "warn-percentage", m_totalwarn);
     m_ramp_padding = m_conf.get(name(), "ramp-coreload-spacing", m_ramp_padding);
 
-    m_formatter->add(DEFAULT_FORMAT, TAG_LABEL, {TAG_LABEL, TAG_BAR_LOAD, TAG_RAMP_LOAD, TAG_RAMP_LOAD_PER_CORE});
-    m_formatter->add_optional(FORMAT_WARN, {TAG_LABEL_WARN, TAG_BAR_LOAD, TAG_RAMP_LOAD, TAG_RAMP_LOAD_PER_CORE});
+    m_formatter->add(
+        DEFAULT_FORMAT, TAG_LABEL, {TAG_LABEL, TAG_BAR_LOAD, TAG_RAMP_LOAD, TAG_RAMP_LOAD_PER_CORE, TAG_GRAPH_LOAD});
+    m_formatter->add_optional(
+        FORMAT_WARN, {TAG_LABEL_WARN, TAG_BAR_LOAD, TAG_RAMP_LOAD, TAG_RAMP_LOAD_PER_CORE, TAG_GRAPH_LOAD});
 
     // warmup cpu times
     read_values();
@@ -81,6 +84,9 @@ namespace modules {
     }
     if (m_formatter->has(TAG_RAMP_LOAD_PER_CORE)) {
       m_rampload_core = load_ramp(m_conf, name(), TAG_RAMP_LOAD_PER_CORE);
+    }
+    if (m_formatter->has(TAG_GRAPH_LOAD)) {
+      m_graphload = load_graph(m_conf, name(), TAG_GRAPH_LOAD);
     }
   }
 
@@ -109,6 +115,9 @@ namespace modules {
     }
 
     m_total = m_total / static_cast<float>(cores_n);
+    if (m_graphload) {
+      m_graphload->push(m_total);
+    }
 
     const auto replace_tokens = [&](label_t& label) {
       label->reset_tokens();
@@ -158,6 +167,8 @@ namespace modules {
         builder->node(m_rampload_core->get_by_percentage_with_borders(load, 0.0f, m_totalwarn));
       }
       builder->node(builder->flush());
+    } else if (tag == TAG_GRAPH_LOAD) {
+      builder->node(*m_graphload);
     } else {
       return false;
     }
