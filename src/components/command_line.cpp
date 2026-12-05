@@ -122,14 +122,15 @@ namespace command_line {
    * Compare option with its short version
    */
   auto parser::is_short(const string& option, const string& opt_short) const {
-    return option.compare(0, opt_short.length(), opt_short) == 0;
+    // an option without a short flag must not match everything
+    return !opt_short.empty() && option.compare(0, opt_short.length(), opt_short) == 0;
   }
 
   /**
    * Compare option with its long version
    */
   auto parser::is_long(const string& option, const string& opt_long) const {
-    return option.compare(0, opt_long.length(), opt_long) == 0;
+    return !opt_long.empty() && option.compare(0, opt_long.length(), opt_long) == 0;
   }
 
   /**
@@ -149,7 +150,8 @@ namespace command_line {
 
     if (input_next.empty() && opt.compare(0, 2, "--") != 0) {
       throw value_error("Missing argument for option " + opt);
-    } else if ((pos = opt.find('=')) == string::npos && opt.compare(0, 2, "--") == 0) {
+    } else if ((pos = opt.find('=')) == string::npos && opt.compare(0, 2, "--") == 0 && input_next.empty()) {
+      // --option VALUE works as well as --option=VALUE
       throw value_error("Missing argument for option " + opt);
     } else if (pos == string::npos && !input_next.empty()) {
       value = input_next;

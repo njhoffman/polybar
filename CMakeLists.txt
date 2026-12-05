@@ -67,8 +67,13 @@ if(BUILD_DOC)
 endif()
 
 if (BUILD_SHELL)
-  add_subdirectory(contrib/bash)
-  add_subdirectory(contrib/zsh)
+  if (BUILD_POLYBAR AND BUILD_POLYBAR_MSG AND NOT CMAKE_CROSSCOMPILING)
+    # the fork: scripts the binaries generate (--completion), with fish
+    add_subdirectory(contrib/completions)
+  else()
+    add_subdirectory(contrib/bash)
+    add_subdirectory(contrib/zsh)
+  endif()
 endif()
 
 # Setup everything that uses a C++ compiler (polybar, polybar-msg, tests)

@@ -325,7 +325,8 @@ namespace file_util {
     possible_paths.push_back("/etc" + suffix + ".ini");
 
     for (const string& p : possible_paths) {
-      if (exists(p)) {
+      // not a directory: ~/.config/polybar/config is often the folder of an included config
+      if (exists(p) && !is_dir(p)) {
         return p;
       }
     }

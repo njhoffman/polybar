@@ -71,6 +71,12 @@ class config {
   vector<string> keys(const string& section) const;
 
   /**
+   * The module names in the bar's modules-left, -center and -right, in that
+   * order (references resolved; a list that fails to resolve is left out)
+   */
+  vector<string> modules() const;
+
+  /**
    * Returns true if a given parameter exists
    */
   bool has(const string& section, const string& key) const;

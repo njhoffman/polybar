@@ -13,6 +13,9 @@ If the *BAR* argument is not provided and the configuration file only contains o
 OPTIONS
 -------
 
+An option's value can follow it as the next argument or after ``=``:
+``--config FILE`` and ``--config=FILE`` are the same.
+
 .. program:: polybar
 
 .. option:: -h, --help
@@ -40,12 +43,28 @@ OPTIONS
    * ``$XDG_CONFIG_DIRS/polybar/config.ini``
    * ``/etc/xdg/polybar/config.ini`` (only if ``XDG_CONFIG_DIRS`` is not set)
    * ``/etc/polybar/config.ini``
+
+   The first of these that exists and is not a directory is used.
 .. option:: -r, --reload
 
    Reload the application when the config file has been modified
 .. option:: -d, --dump=PARAM
 
    Print the value of the specified parameter *PARAM* in bar section and exit
+.. option:: --list-bars
+
+   Print the names of the bars the config file defines, including those in
+   files it includes, one per line, and exit. Needs no X server.
+.. option:: --list-keys
+
+   Print the keys of *BAR*'s section, inherited ones included, one per line,
+   and exit. Without *BAR*, the config's only bar is used. Needs no X server.
+.. option:: --list-modules
+
+   Print the modules in *BAR*'s ``modules-left``, ``modules-center`` and
+   ``modules-right`` and exit. Without *BAR*, print every ``[module/NAME]``
+   section the config defines (bars may take their module lists from the
+   environment). Needs no X server.
 .. option:: -m, --list-monitors
 
    | Print list of available monitors and exit.
@@ -65,6 +84,57 @@ OPTIONS
 .. option:: -p, --png=FILE
 
    Save png snapshot to *FILE* after running for 3 seconds
+.. option:: --completion=SHELL
+
+   Print a completion script for *SHELL* (``zsh``, ``bash`` or ``fish``) and
+   exit. The scripts complete bar names, the keys ``--dump`` prints and option
+   values by calling **polybar** ``--list-bars`` and ``--list-keys`` as you
+   type, so included files and ``-c`` are followed. Install them where the
+   shell looks, for example::
+
+     polybar --completion zsh > ~/.local/share/zsh/site-functions/_polybar
+     polybar --completion bash > ~/.local/share/bash-completion/completions/polybar
+     polybar --completion fish > ~/.config/fish/completions/polybar.fish
+
+EXAMPLES
+--------
+
+**polybar** *top*
+  Run the bar defined in ``[bar/top]`` of the default config file.
+
+**polybar** **-r** **-c** *~/bars.ini* *top*
+  Run it from another config file, restarting when that file (or one it
+  includes) changes.
+
+**polybar** **-d** *height* *top*
+  Print the value of ``height`` in ``[bar/top]``.
+
+**polybar** **--list-bars**
+  Print the bars the default config defines.
+
+**polybar** **-s** *top*
+  Print the bar's contents to stdout instead of drawing a window.
+
+ENVIRONMENT
+-----------
+
+``XDG_CONFIG_HOME``, ``XDG_CONFIG_DIRS``, ``HOME``
+  Where the config file is looked for (see ``--config``).
+
+``NO_COLOR``
+  When set and not empty, ``--help`` prints no colors.
+
+``FORCE_COLOR``, ``CLICOLOR_FORCE``
+  When set and neither empty nor ``0``, ``--help`` prints colors even when
+  its output is not a terminal.
+
+DIAGNOSTICS
+-----------
+
+A character that none of the bar's fonts can draw is logged once as a
+warning ("Dropping unmatched character"). A glyph the font selected with
+``%{Tn}`` lacks, drawn with another font instead, is logged once at the
+notice level, naming both fonts; so is a ``%{Tn}`` beyond the bar's fonts.
 
 AUTHORS
 -------

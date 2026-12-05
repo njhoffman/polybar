@@ -215,23 +215,31 @@ string config::resolve_section(string section, const string& current_section) co
   return section;
 }
 
-vector<config::missing_reference> config::find_missing_references() const {
-  vector<string> checked{section(), "settings", "global/wm"};
+vector<string> config::modules() const {
+  vector<string> names;
   for (const char* list : {"modules-left", "modules-center", "modules-right"}) {
-    string names;
+    string value;
     try {
       // not get(), which logs a failed lookup: the bar reports that when it reads the list
       if (has(section(), list)) {
-        names = dereference(section(), list, m_sections.at(section()).at(list));
+        value = dereference(section(), list, m_sections.at(section()).at(list));
       }
     } catch (const std::exception&) {
       continue;
     }
-    for (auto&& name : string_util::split(names, ' ')) {
+    for (auto&& name : string_util::split(value, ' ')) {
       if (!name.empty()) {
-        checked.emplace_back("module/" + name);
+        names.emplace_back(name);
       }
     }
+  }
+  return names;
+}
+
+vector<config::missing_reference> config::find_missing_references() const {
+  vector<string> checked{section(), "settings", "global/wm"};
+  for (const auto& name : modules()) {
+    checked.emplace_back("module/" + name);
   }
 
   vector<missing_reference> found;

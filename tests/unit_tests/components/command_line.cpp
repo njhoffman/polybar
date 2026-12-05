@@ -85,13 +85,37 @@ TEST_F(CommandLine, get) {
 TEST_F(CommandLine, missingValue) {
   auto input1 = string_util::split("--option", ' ');
   auto input2 = string_util::split("-o", ' ');
-  auto input3 = string_util::split("--option baz", ' ');
 
   EXPECT_THROW(cli->process_input(input1), command_line::value_error);
   set_cli();
   EXPECT_THROW(cli->process_input(input2), command_line::value_error);
+}
+
+TEST_F(CommandLine, longOptionSeparateValue) {
+  // --option VALUE works like --option=VALUE (the fork; upstream wanted the =)
+  cli->process_input(string_util::split("--option baz bar", ' '));
+  EXPECT_EQ("baz", cli->get("option"));
+  EXPECT_EQ("bar", cli->get(0));
+  EXPECT_FALSE(cli->has(1));
+
   set_cli();
-  EXPECT_THROW(cli->process_input(input3), command_line::value_error);
+  EXPECT_THROW(cli->process_input(string_util::split("--option invalid", ' ')), command_line::value_error);
+}
+
+TEST(CommandLineOnlyLong, optionWithoutShortFlag) {
+  // an empty short flag used to match every argument
+  auto cli = command_line::parser::make("cmd", command_line::options{
+                                                   command_line::option{"", "--long", "Only long"},
+                                                   command_line::option{"-f", "--flag", "Flag"},
+                                               });
+  cli->process_input(string_util::split("-f bar", ' '));
+  EXPECT_TRUE(cli->has("flag"));
+  EXPECT_FALSE(cli->has("long"));
+  EXPECT_EQ("bar", cli->get(0));
+
+  cli = command_line::parser::make("cmd", command_line::options{command_line::option{"", "--long", "Only long"}});
+  cli->process_input(string_util::split("--long", ' '));
+  EXPECT_TRUE(cli->has("long"));
 }
 
 TEST_F(CommandLine, invalidValue) {

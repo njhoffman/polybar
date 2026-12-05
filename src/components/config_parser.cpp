@@ -67,6 +67,17 @@ config config_parser::parse(string barname) {
   return conf;
 }
 
+vector<string> config_parser::section_names(const string& prefix) {
+  parse_file(m_config_file, {});
+  vector<string> names;
+  for (const auto& it : create_sectionmap()) {
+    if (it.first.compare(0, prefix.size(), prefix) == 0) {
+      names.push_back(it.first.substr(prefix.size()));
+    }
+  }
+  return names;
+}
+
 sectionmap_t config_parser::create_sectionmap() {
   sectionmap_t sections{};
 

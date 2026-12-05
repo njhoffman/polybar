@@ -59,6 +59,7 @@ set(POLY_SOURCES
 
   ${src_dir}/components/bar.cpp
   ${src_dir}/components/builder.cpp
+  ${src_dir}/components/cli.cpp
   ${src_dir}/components/command_line.cpp
   ${src_dir}/components/config.cpp
   ${src_dir}/components/config_parser.cpp
@@ -114,6 +115,7 @@ set(POLY_SOURCES
   ${src_dir}/utils/actions.cpp
   ${src_dir}/utils/action_router.cpp
   ${src_dir}/utils/bspwm.cpp
+  ${src_dir}/utils/cli_help.cpp
   ${src_dir}/utils/color.cpp
   ${src_dir}/utils/command.cpp
   ${src_dir}/utils/concurrency.cpp

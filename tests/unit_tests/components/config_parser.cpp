@@ -1,5 +1,12 @@
 #include "components/config_parser.hpp"
 
+#include <unistd.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+
 #include "common/test.hpp"
 #include "components/logger.hpp"
 
@@ -312,3 +319,28 @@ TEST_P(ParseEscapedValueTest, correctness) {
   EXPECT_EQ(GetParam().first, value);
 }
 // }}}
+
+TEST(ConfigParserSections, namesAcrossIncludes) {
+  const logger l = logger(loglevel::NONE);
+  char dir[] = "/tmp/polybar-test-XXXXXX";
+  ASSERT_NE(nullptr, mkdtemp(dir));
+  string main = string(dir) + "/config.ini";
+  string extra = string(dir) + "/extra.ini";
+  {
+    std::ofstream out(main);
+    out << "include-file = " << extra << "\n[bar/top]\nwidth = 100%\n[module/date]\ntype = internal/date\n";
+  }
+  {
+    std::ofstream out(extra);
+    out << "[bar/bottom]\nwidth = 50%\n[module/cpu]\ntype = internal/cpu\n[settings]\n";
+  }
+  auto sorted = [](vector<string> v) {
+    std::sort(v.begin(), v.end());
+    return v;
+  };
+  EXPECT_EQ((vector<string>{"bottom", "top"}), sorted(config_parser{l, string{main}}.section_names("bar/")));
+  EXPECT_EQ((vector<string>{"cpu", "date"}), sorted(config_parser{l, string{main}}.section_names("module/")));
+  std::remove(main.c_str());
+  std::remove(extra.c_str());
+  rmdir(dir);
+}

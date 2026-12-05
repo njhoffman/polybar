@@ -6,8 +6,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <fstream>
+#include <iterator>
 
 #include "common.hpp"
+#include "components/cli.hpp"
 #include "components/eventloop.hpp"
 #include "ipc/decoder.hpp"
 #include "ipc/encoder.hpp"
@@ -15,6 +18,7 @@
 #include "ipc/util.hpp"
 #include "modules/ipc.hpp"
 #include "utils/actions.hpp"
+#include "utils/cli_help.hpp"
 #include "utils/file.hpp"
 
 using namespace std;
@@ -74,6 +78,28 @@ static vector<string> get_sockets() {
   sockets.erase(new_end, sockets.end());
 
   return sockets;
+}
+
+/*
+ * --list-pids: "PID<TAB>command line" for each bar with a live IPC socket.
+ * Read only, unlike get_sockets(), which removes stale sockets and says so on
+ * stdout (that would end up in a completion list).
+ */
+static int list_pids() {
+  for (const auto& path : file_util::glob(ipc::get_glob_socket_path())) {
+    int pid = ipc::get_pid_from_socket(path);
+    if (pid <= 0 || !file_util::exists("/proc/" + to_string(pid))) {
+      continue;
+    }
+    std::ifstream in("/proc/" + to_string(pid) + "/cmdline", std::ios::binary);
+    string cmdline{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    std::replace(cmdline.begin(), cmdline.end(), '\0', ' ');
+    while (!cmdline.empty() && cmdline.back() == ' ') {
+      cmdline.pop_back();
+    }
+    printf("%d\t%s\n", pid, cmdline.c_str());
+  }
+  return EXIT_SUCCESS;
 }
 
 static void on_write(PipeHandle& conn, ipc::decoder& dec, int pid) {
@@ -184,7 +210,31 @@ int run(int argc, char** argv) {
 
   auto help_pos = find_if(args.begin(), args.end(), [](const string& a) { return a == "-h" || a == "--help"; });
   if (help_pos != args.end()) {
-    usage(stdout, USAGE);
+    string prog{exec};
+    prog = prog.substr(prog.rfind('/') + 1);
+    fputs(cli_help::render(cli::msg_help(prog), cli_help::color_wanted(STDOUT_FILENO), cli_help::width_of(STDOUT_FILENO))
+              .c_str(),
+        stdout);
+    return EXIT_SUCCESS;
+  }
+
+  if (!args.empty() && args[0] == "--list-pids") {
+    return list_pids();
+  }
+
+  // --completion SHELL or --completion=SHELL
+  if (!args.empty() && args[0].compare(0, 12, "--completion") == 0) {
+    string shell;
+    if (args[0].size() > 13 && args[0][12] == '=') {
+      shell = args[0].substr(13);
+    } else if (args[0].size() == 12 && args.size() > 1) {
+      shell = args[1];
+    }
+    const auto& shells = cli::completion_shells();
+    if (std::find(shells.begin(), shells.end(), shell) == shells.end()) {
+      error("--completion takes one of: zsh, bash, fish");
+    }
+    fputs(cli::completion("polybar-msg", shell).c_str(), stdout);
     return EXIT_SUCCESS;
   }
 

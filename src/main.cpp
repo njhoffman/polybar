@@ -1,9 +1,11 @@
 #include "components/bar.hpp"
+#include "components/cli.hpp"
 #include "components/command_line.hpp"
 #include "components/config.hpp"
 #include "components/config_parser.hpp"
 #include "components/controller.hpp"
 #include "ipc/ipc.hpp"
+#include "utils/cli_help.hpp"
 #include "utils/env.hpp"
 #include "utils/inotify.hpp"
 #include "utils/process.hpp"
@@ -13,22 +15,7 @@ using namespace polybar;
 using namespace eventloop;
 
 int main(int argc, char** argv) {
-  // clang-format off
-  const command_line::options opts{
-      command_line::option{"-h", "--help", "Display this help and exit"},
-      command_line::option{"-v", "--version", "Display build details and exit"},
-      command_line::option{"-l", "--log", "Set the logging verbosity (default: notice)", "LEVEL", {"error", "warning", "notice", "info", "trace"}},
-      command_line::option{"-q", "--quiet", "Be quiet (will override -l)"},
-      command_line::option{"-c", "--config", "Path to the configuration file", "FILE"},
-      command_line::option{"-r", "--reload", "Reload when the configuration has been modified"},
-      command_line::option{"-d", "--dump", "Print value of PARAM in bar section and exit", "PARAM"},
-      command_line::option{"-m", "--list-monitors", "Print list of available monitors and exit (Removes cloned monitors)"},
-      command_line::option{"-M", "--list-all-monitors", "Print list of all available monitors (Including cloned monitors) and exit"},
-      command_line::option{"-w", "--print-wmname", "Print the generated WM_NAME and exit"},
-      command_line::option{"-s", "--stdout", "Output data to stdout instead of drawing it to the X window"},
-      command_line::option{"-p", "--png", "Save png snapshot to FILE after running for 3 seconds", "FILE"},
-  };
-  // clang-format on
+  const command_line::options opts{cli::polybar_options()};
 
   unsigned char exit_code{EXIT_SUCCESS};
   bool reload{false};
@@ -52,10 +39,55 @@ int main(int argc, char** argv) {
     }
 
     if (cli->has("help")) {
-      cli->usage();
+      string prog{argv[0]};
+      prog = prog.substr(prog.rfind('/') + 1);
+      fputs(cli_help::render(cli::polybar_help(prog), cli_help::color_wanted(STDOUT_FILENO),
+                cli_help::width_of(STDOUT_FILENO))
+                .c_str(),
+          stdout);
       return EXIT_SUCCESS;
     } else if (cli->has("version")) {
       print_build_info(version_details(args));
+      return EXIT_SUCCESS;
+    } else if (cli->has("completion")) {
+      fputs(cli::completion("polybar", cli->get("completion")).c_str(), stdout);
+      return EXIT_SUCCESS;
+    }
+
+    // the config file: -c, else the first of the default paths that exists
+    auto config_path = [&]() {
+      string path = cli->has("config") ? cli->get("config") : file_util::get_config_path();
+      if (path.empty()) {
+        throw application_error("Define configuration using --config=PATH");
+      }
+      return path;
+    };
+
+    //==================================================
+    // List bars, keys and modules (no X needed; used by the completions)
+    //==================================================
+    if (cli->has("list-bars") || cli->has("list-keys") || cli->has("list-modules")) {
+      if (!cli->has("log") && !cli->has("quiet")) {
+        logger.verbosity(loglevel::WARNING);
+      }
+      if (cli->has("list-bars")) {
+        for (const auto& name : config_parser{logger, config_path()}.section_names("bar/")) {
+          printf("%s\n", name.c_str());
+        }
+        return EXIT_SUCCESS;
+      }
+      // every [module/NAME] when no bar is named: bars may take their lists from the environment
+      if (cli->has("list-modules") && !cli->has(0)) {
+        for (const auto& name : config_parser{logger, config_path()}.section_names("module/")) {
+          printf("%s\n", name.c_str());
+        }
+        return EXIT_SUCCESS;
+      }
+      // no bar for --list-keys: the config's only bar, or an error naming them
+      config conf = config_parser{logger, config_path()}.parse(cli->get(0));
+      for (const auto& item : cli->has("list-keys") ? conf.keys(conf.section()) : conf.modules()) {
+        printf("%s\n", item.c_str());
+      }
       return EXIT_SUCCESS;
     }
 
@@ -102,24 +134,13 @@ int main(int argc, char** argv) {
 
     // Make sure a bar name is passed in
     if (cli->has(1)) {
-      fprintf(stderr, "Unrecognized argument \"%s\"\n", cli->get(1).c_str());
-      cli->usage();
+      fprintf(stderr, "Unrecognized argument \"%s\"; see %s --help\n", cli->get(1).c_str(), argv[0]);
       return EXIT_FAILURE;
     }
 
-    if (cli->has("config")) {
-      confpath = cli->get("config");
-    } else {
-      confpath = file_util::get_config_path();
-
-      if (string_util::ends_with(confpath, "/config")) {
-        logger::make().warn(
-            "Naming your configuration file 'config' is deprecated, the expected name is 'config.ini'.");
-      }
-    }
-
-    if (confpath.empty()) {
-      throw application_error("Define configuration using --config=PATH");
+    confpath = config_path();
+    if (!cli->has("config") && string_util::ends_with(confpath, "/config")) {
+      logger::make().warn("Naming your configuration file 'config' is deprecated, the expected name is 'config.ini'.");
     }
 
     string barname;

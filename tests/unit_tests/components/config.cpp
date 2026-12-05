@@ -419,3 +419,26 @@ TEST_F(Config, typed) {
 }
 
 // }}}
+
+TEST(ConfigModules, listsInOrderWithReferences) {
+  const logger l = logger(loglevel::NONE);
+  config conf{l, "/dev/zero", "top"};
+  conf.set_sections({
+      {"lists", {{"right", "cpu  memory"}}},
+      {"bar/top",
+          {
+              {"modules-right", "${lists.right}"},
+              {"modules-left", "i3 title"},
+              {"modules-center", "${lists.missing}"},
+          }},
+  });
+  // left, center (fails to resolve: left out), right
+  EXPECT_EQ((vector<string>{"i3", "title", "cpu", "memory"}), conf.modules());
+}
+
+TEST(ConfigModules, noLists) {
+  const logger l = logger(loglevel::NONE);
+  config conf{l, "/dev/zero", "top"};
+  conf.set_sections({{"bar/top", {{"width", "100%"}}}});
+  EXPECT_TRUE(conf.modules().empty());
+}

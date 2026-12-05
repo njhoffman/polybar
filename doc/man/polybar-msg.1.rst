@@ -6,6 +6,8 @@ SYNOPSIS
 | **polybar-msg** [*OPTIONS*] **action** *action-string*
 | **polybar-msg** [*OPTIONS*] **action** *module* *action* [*data*]
 | **polybar-msg** [*OPTIONS*] **cmd** *command*
+| **polybar-msg** **--list-pids**
+| **polybar-msg** **--completion** *shell*
 
 DESCRIPTION
 -----------
@@ -35,6 +37,19 @@ OPTIONS
 
    Send message only to **polybar** process running under the given process ID.
    If not specified, the message is sent to all running **polybar** processes.
+   It must come first.
+
+.. option:: --list-pids
+
+   Print the process IDs of the running bars that accept messages, each
+   followed by a tab and its command line, and exit.
+
+.. option:: --completion SHELL
+
+   Print a completion script for *SHELL* (``zsh``, ``bash`` or ``fish``) and
+   exit (``--completion=SHELL`` works too). It completes the commands, the
+   **cmd** payloads, process IDs (from **--list-pids**) and module names (from
+   **polybar** ``--list-modules``) as you type.
 
 EXAMPLES
 --------
@@ -47,6 +62,19 @@ EXAMPLES
 **polybar-msg** **action** "*#mymodule.module_hide*"
   Hide the module named *mymodule*.
   The first variant specifies the module and action names separately, the second uses an action string.
+  Quote an action string: an unquoted ``#`` starts a comment in most shells.
+
+**polybar-msg** **-p** *4242* **cmd** *restart*
+  Restart the bar with process ID 4242 only.
+
+**polybar-msg** **--list-pids**
+  List the bars that accept messages.
+
+ENVIRONMENT
+-----------
+
+``NO_COLOR``, ``FORCE_COLOR``, ``CLICOLOR_FORCE``
+  As for **polybar**\(1): turn the colors of ``--help`` off or on.
 
 AUTHORS
 -------

@@ -108,6 +108,14 @@ class config_parser {
    */
   config parse(string barname);
 
+  /**
+   * @brief The names of the sections starting with prefix ("bar/", "module/")
+   * that the config file and the files it includes define, without the prefix
+   *
+   * Parses the file: use a parser for either this or parse(), not both.
+   */
+  vector<string> section_names(const string& prefix);
+
  protected:
   /**
    * @brief Converts the `lines` vector to a proper sectionmap
