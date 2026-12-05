@@ -61,6 +61,25 @@ Work continues on minerva (`~/ghq/github.com/njhoffman/polybar`); see `CLAUDE.md
 - [x] **Pin googletest.** (p3) [test] `tests/CMakeLists.txt.in` fetched googletest at `main`, so test builds were not reproducible. Pinned to v1.18.0 (shallow) in 3.7.2-nh.11; test builds now need CMake 3.16+ (googletest's minimum), polybar itself still 3.5.
 - [x] **Local xpp edit.** (p3) [chore] Dropped 2026-12-02: charon's system `python3` has `xcbgen` (`/usr/lib/python3/dist-packages`), and stock xpp finds it after trying uv's `python3.14` (configure checked on charon); the submodule is clean. Saved as `~/.local/share/polybar-fork/xpp-xcbgen-hardcode.patch`. Was: `lib/xpp/CMakeLists.txt` has an uncommitted local change (2024-11) removing the xcbgen interpreter search; it shows as a dirty submodule. Commit it to a fork of xpp, or drop it.
 
+## 10. Fonts and widths (from the config, 2026-12-04)
+
+Found while adding the config's gpu sparkline and steadying the cpu label (`~/.config/polybar` 0.24-0.32).
+
+- [ ] **Fallback glyphs are invisible.** (p2) [feature] Nothing says when a glyph comes from a font other than the one its `%{Tn}` asked for.
+    The gpu sparkline in T13 (PowerlineSymbols 8 on the top bar) drew only the full block in that font; U+2581-U+2587 are missing there and fell through to FiraCode Nerd Font Mono 12, so the module changed width at 100% load. Finding that took reading the fonts' coverage by hand. Log it once per (requested font, codepoint, font used) in `include/cairo/context.hpp`'s glyph loop: `notice` level, or behind a bar setting (`log-font-fallback = true`) if the default config's fallbacks would flood the log.
+- [ ] **"Dropping unmatched character" repeats on every render.** (p2) [bug] `include/cairo/context.hpp:252` warns each time the text is drawn, with the whole text.
+    A window title with U+27AB updated by xwindow logged it on every title change: the top bar's log reached 43 MB before the config added DejaVu Sans as a last-resort font. Warn once per codepoint (a small set on the context, cleared on reload), and say how many repeats were dropped if that is useful at `trace`.
+- [ ] **Fallback order moves font-0.** (p3) [bug] The preferred font is swapped with font-0 (`std::iter_swap` at `include/cairo/context.hpp:164`), so with `%{T13}` the order tried is font-12, font-1 ... font-11, font-0, font-13.
+    font-0 is tried almost last, after every font that came between, and the order depends on the index asked for. Expected: the preferred font, then font-0, font-1 ... in config order, skipping it. On the user's top bar font-0 is PowerlineSymbols, which covers few glyphs, so the visible change may be small; check both bars on Xvfb before and after,, and search the upstream tracker for reports that depend on this order. [upstream]
+- [ ] **An out-of-range `%{Tn}` is silent.** (p3) [feature] `%{T20}` on a bar with 14 fonts falls back to the default without a word (`include/cairo/context.hpp:163`).
+    Warn once per index, at parse or first render. Related trap: the top and bottom bars define different fonts at the same index (T13 is PowerlineSymbols 8 on top, FiraCode Mono 9 on the bottom), so a format moved between bars changes font silently; see the next item.
+- [ ] **Named font slots.** (p3) [feature] `%{T:name}` resolved per bar, so a module means "the bar's small text" rather than an index.
+    E.g. `font-text = FiraCode Nerd Font Mono:pixelsize=9;3` defines a name in each bar; `%{T:text}` uses it, and a bar lacking the name warns once and uses the default. Indexes keep working. The config would drop its comments mapping T12/T13 per bar. Needs a parser change (`parse_fontindex` takes only digits today) and a name-to-index table built per bar.
+- [ ] **A minimum width in pixels.** (p3) [feature] `label-minlen` counts characters, which keeps a label steady only in one monospace font.
+    The cpu label mixes 8 px text (T12) with 12 px core bars (T2) and pads with `minlen = 8` characters, right aligned; any label mixing fonts, icons or proportional text still jitters. A `format-minwidth` (pixels, or a unit with `pt`/`px` like the offsets) applied by the renderer after measuring the module's block, padding on the side `label-alignment` names. Harder than minlen: the width is known only when drawing, so it belongs in the renderer's block handling, not the label.
+- [ ] **A history graph drawtype.** (p3) [feature] `<graph-load>` for cpu and memory: the last N samples as ramp blocks, each colored by its own value.
+    The config's `scripts/gpu.py` builds exactly this by hand (8 samples, U+2581-U+2588, a 17-step color ramp, empty samples in grey) and the cpu module already has `<ramp-coreload>`. Options: `graph-load-history = 8`, `graph-load-0..N` like ramps, `graph-load-empty`. Would let cpu and memory show a sparkline without a script.
+
 ## Completed
 
 ### 1. Release and versioning (completed 2026-12-02)
