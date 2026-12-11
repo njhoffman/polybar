@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.54] - 2026-12-10
+### Added
+- Shrinkable text: what a script prints between `%{S}` and `%{S-}` is cut, with an ellipsis, when the left modules would otherwise push the center ones (or the right ones, without a center), and only as far as needed. `%{S+}` in it marks a point to keep in view, so the start is cut too. Clickable areas move with their contents (see the Shrinkable text page).
+
 ## [3.7.2-nh.53] - 2026-12-04
 ### Added
 - `format-minwidth = 120px` (or `pt`) pads a format to at least that width as it is drawn, which `label-minlen` cannot do for text mixing fonts or icons; `format-minwidth-align = left|center|right` places the contents in it. The padding takes the format's colors and clickable areas move with their contents. Scripts can print the tag it writes, `%{W<width>[:l|c|r]}...%{W-}` (see the Minimum width page).
