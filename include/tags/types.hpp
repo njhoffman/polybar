@@ -26,6 +26,7 @@ namespace tags {
     r, // Right alignment
     c, // Center alignment
     W, // minimum width: %{W<width>[:l|c|r]} ... %{W-}
+    S, // shrinkable: %{S} ... [%{S+}] ... %{S-}
   };
 
   /**
@@ -82,6 +83,12 @@ namespace tags {
     bool closing;
   };
 
+  /**
+   * For 'S' tags: text that may be cut to make room opens, has a point to keep
+   * in view, closes
+   */
+  enum class shrinktag { OPEN, KEEP, CLOSE };
+
   /// tag.font of a %{T:name} tag; element.data holds the name
   static constexpr int FONT_NAMED = -1;
 
@@ -113,6 +120,10 @@ namespace tags {
        * For 'W' tags
        */
       minwidth_value minwidth;
+      /**
+       * For 'S' tags
+       */
+      shrinktag shrink;
 
       /**
        * For attribute activations ((-|+|!)(o|u))

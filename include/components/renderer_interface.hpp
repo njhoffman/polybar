@@ -4,6 +4,7 @@
 #include "common.hpp"
 #include "tags/action_context.hpp"
 #include "tags/context.hpp"
+#include "tags/shrink.hpp"
 POLYBAR_NS
 
 class renderer_interface {
@@ -47,6 +48,34 @@ class renderer_interface {
    */
   virtual double end_minwidth(const tags::context&, extent_val, char) {
     return 0;
+  }
+
+ public:
+  /**
+   * How many pixels the left block reaches past where the block after it would
+   * start if there were no left block; not positive when it fits.
+   */
+  virtual double left_overflow() const {
+    return 0;
+  }
+
+  /**
+   * Discards what was drawn since the start of this render.
+   */
+  virtual void restart() {}
+
+  /**
+   * Starts a region (%{S}) that end_shrink cuts.
+   */
+  virtual void begin_shrink(const tags::context&) {}
+
+  /**
+   * Ends the innermost region: cuts it to width, at edges (where its
+   * characters start and end, from its start), keeping the point keep in view
+   * (negative for none). Returns what it shows.
+   */
+  virtual tags::shrink_window end_shrink(const tags::context&, double, double, const vector<double>&) {
+    return {0, 0, 0, 0};
   }
 
  protected:

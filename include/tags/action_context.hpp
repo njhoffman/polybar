@@ -4,6 +4,7 @@
 
 #include "common.hpp"
 #include "components/types.hpp"
+#include "tags/shrink.hpp"
 
 POLYBAR_NS
 
@@ -106,6 +107,12 @@ namespace tags {
      * the region (after region_x).
      */
     void shift_since(alignment a, size_t first, double region_x, double dx);
+
+    /**
+     * Moves the ends of the action blocks of alignment a drawn after region_x,
+     * in a shrinkable region (%{S}) that shows only window.
+     */
+    void cut_region(alignment a, double region_x, const shrink_window& window);
 
     std::map<mousebtn, tags::action_t> get_actions(int x) const;
     action_t has_action(mousebtn btn, int x) const;

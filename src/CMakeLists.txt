@@ -114,6 +114,7 @@ set(POLY_SOURCES
   ${src_dir}/tags/context.cpp
   ${src_dir}/tags/dispatch.cpp
   ${src_dir}/tags/parser.cpp
+  ${src_dir}/tags/shrink.cpp
 
   ${src_dir}/utils/actions.cpp
   ${src_dir}/utils/action_router.cpp

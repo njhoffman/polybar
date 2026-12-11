@@ -17,6 +17,7 @@ Welcome to the official polybar documentation.
    user/modules/index
    user/fonts/index
    user/minimum-width
+   user/shrinkable-text
    user/default-config
    migration/index
 

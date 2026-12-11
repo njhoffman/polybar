@@ -74,8 +74,14 @@ class renderer : public renderer_interface,
   void begin_minwidth(const tags::context& ctxt) override;
   double end_minwidth(const tags::context& ctxt, extent_val width, char side) override;
 
+  double left_overflow() const override;
+  void restart() override;
+  void begin_shrink(const tags::context& ctxt) override;
+  tags::shrink_window end_shrink(
+      const tags::context& ctxt, double width, double keep, const vector<double>& edges) override;
+
  protected:
-  /// Paints the open minimum width regions as they are (alignment change, end of a render)
+  /// Paints the open minimum width and shrinkable regions as they are (alignment change, end of a render)
   void drop_minwidth();
   void fill_background();
   void fill_overline(rgba color, double x, double w);
@@ -84,6 +90,8 @@ class renderer : public renderer_interface,
   void draw_offset(const tags::context& ctxt, rgba color, double x, double w);
 
   double block_x(alignment a) const;
+  double right_limit() const;
+  double center_rest() const;
   double block_y(alignment a) const;
   double block_w(alignment a) const;
   double block_h(alignment a) const;
@@ -140,11 +148,12 @@ class renderer : public renderer_interface,
 
   alignment m_align;
 
-  /// Open minimum width regions (%{W}), innermost last: each is a cairo group
+  /// Open minimum width (%{W}) and shrinkable (%{S}) regions, innermost last: each is a cairo group
   struct minwidth_region {
     alignment align;
     double x; // where it starts, in its alignment block
-    tags::context opened; // its colors and lines where it starts: the padding's
+    tags::context opened; // its colors and lines where it starts: the padding's and the ellipsis'
+    double width; // of its alignment block before it
   };
   vector<minwidth_region> m_minwidth;
 

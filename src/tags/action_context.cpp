@@ -76,6 +76,19 @@ namespace tags {
     }
   }
 
+  void action_context::cut_region(alignment a, double region_x, const shrink_window& window) {
+    for (auto& block : m_action_blocks) {
+      if (block.align != a) {
+        continue;
+      }
+      for (double* x : {&block.start_x, &block.end_x}) {
+        if (*x > region_x) {
+          *x = region_x + window.map(*x - region_x);
+        }
+      }
+    }
+  }
+
   void action_context::set_alignment_start(const alignment a, const double x) {
     m_align_start[a] = x;
   }

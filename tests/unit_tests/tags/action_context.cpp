@@ -57,6 +57,33 @@ TEST(ActionCtxtTest, shiftSince) {
   EXPECT_EQ(4, blocks[other].end_x);
 }
 
+TEST(ActionCtxtTest, cutRegion) {
+  action_context ctxt;
+  // a region from 10 that shows its 20 to 50, between ellipses of 8
+  auto before = ctxt.action_open(mousebtn::LEFT, "", alignment::LEFT, 0);
+  ctxt.action_close(mousebtn::LEFT, alignment::LEFT, 10);
+  auto hidden = ctxt.action_open(mousebtn::LEFT, "", alignment::LEFT, 12);
+  ctxt.action_close(mousebtn::LEFT, alignment::LEFT, 20);
+  auto shown = ctxt.action_open(mousebtn::LEFT, "", alignment::LEFT, 40);
+  ctxt.action_close(mousebtn::LEFT, alignment::LEFT, 50);
+  auto whole = ctxt.action_open(mousebtn::RIGHT, "", alignment::LEFT, 10);
+  ctxt.action_close(mousebtn::RIGHT, alignment::LEFT, 110);
+  auto other = ctxt.action_open(mousebtn::LEFT, "", alignment::RIGHT, 40);
+  ctxt.action_close(mousebtn::LEFT, alignment::RIGHT, 50);
+
+  ctxt.cut_region(alignment::LEFT, 10, shrink_window{20, 50, 8, 8});
+  const auto& blocks = ctxt.get_blocks();
+  EXPECT_EQ(0, blocks[before].start_x);
+  EXPECT_EQ(10, blocks[before].end_x);
+  EXPECT_EQ(0, blocks[hidden].width());
+  EXPECT_EQ(28, blocks[shown].start_x);
+  EXPECT_EQ(38, blocks[shown].end_x);
+  EXPECT_EQ(10, blocks[whole].start_x);
+  EXPECT_EQ(56, blocks[whole].end_x);
+  EXPECT_EQ(40, blocks[other].start_x);
+  EXPECT_EQ(50, blocks[other].end_x);
+}
+
 TEST(ActionCtxtTest, closing) {
   action_context ctxt;
 

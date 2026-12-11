@@ -88,6 +88,7 @@ runs by hand:
 `tests/x11/alignment_reentry.sh POLYBAR` and
 `tests/x11/network_missing_iface.sh POLYBAR` and
 `tests/x11/active_monitor.sh POLYBAR` and
+`tests/x11/text_shrink.sh POLYBAR` and
 `tests/x11/font_fallback.sh POLYBAR` (needs DejaVu Sans) run a bar on Xvfb and print
 `ok` or `FAIL`; `tests/x11/xprops.py` sets EWMH root properties and reads event
 masks and pixmap counts (X-Resource), and `window TITLE` maps a titled window, `pixel X Y` prints a screen color, `desktop N` and `viewports X Y...` set the current desktop and its monitors, `opacity WIN` reads `_NET_WM_WINDOW_OPACITY`. They need Xvfb, xdotool, xterm and

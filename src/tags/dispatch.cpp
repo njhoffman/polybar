@@ -43,12 +43,42 @@ namespace tags {
    * Process input string
    */
   void dispatch::parse(const bar_settings& bar, renderer_interface& renderer, const string&& data) {
+    m_shrink.clear();
+    render(bar, renderer, data);
+
+    // The left block would push the others: again, with its shrinkable text cut
+    if (!m_shrink.empty() && plan_shrink(renderer.left_overflow())) {
+      renderer.restart();
+      render(bar, renderer, data);
+    }
+
+    /*
+     * After rendering, we need to tell the action context about the position
+     * of the alignment blocks so that it can do intersection tests.
+     */
+    for (auto a : {alignment::LEFT, alignment::CENTER, alignment::RIGHT}) {
+      m_action_ctxt.set_alignment_start(a, renderer.get_alignment_start(a));
+    }
+    renderer.apply_tray_position(*m_ctxt);
+
+    auto num_unclosed = m_action_ctxt.num_unclosed();
+
+    if (num_unclosed != 0) {
+      throw runtime_error(to_string(num_unclosed) + " unclosed action block(s)");
+    }
+  }
+
+  /**
+   * Draws the input string
+   */
+  void dispatch::render(const bar_settings& bar, renderer_interface& renderer, const string& data) {
     tags::parser p;
-    p.set(std::move(data));
+    p.set(string{data});
 
     m_action_ctxt.reset();
     m_ctxt = make_unique<context>(bar);
-    m_minwidth.clear();
+    m_regions.clear();
+    m_shrink_count = 0;
 
     while (p.has_next_element()) {
       tags::element el;
@@ -96,6 +126,10 @@ namespace tags {
               case tags::syntaxtag::W:
                 handle_minwidth(renderer, el.tag_data.minwidth);
                 break;
+              case tags::syntaxtag::S:
+                handle_shrink(renderer, el.tag_data.shrink);
+                // cutting it moved x back, over nothing
+                continue;
               case tags::syntaxtag::l:
                 handle_alignment(renderer, alignment::LEFT);
                 break;
@@ -127,24 +161,32 @@ namespace tags {
     }
 
     // regions left open end with the text
-    while (!m_minwidth.empty()) {
-      close_minwidth(renderer);
+    while (!m_regions.empty()) {
+      close_region(renderer);
     }
+  }
 
-    /*
-     * After rendering, we need to tell the action context about the position
-     * of the alignment blocks so that it can do intersection tests.
-     */
-    for (auto a : {alignment::LEFT, alignment::CENTER, alignment::RIGHT}) {
-      m_action_ctxt.set_alignment_start(a, renderer.get_alignment_start(a));
+  /**
+   * Shares out what the left block must lose among its shrinkable regions, by
+   * their width. False when there is nothing to cut.
+   */
+  bool dispatch::plan_shrink(double overflow) {
+    if (overflow < 0.5) {
+      return false;
     }
-    renderer.apply_tray_position(*m_ctxt);
-
-    auto num_unclosed = m_action_ctxt.num_unclosed();
-
-    if (num_unclosed != 0) {
-      throw runtime_error(to_string(num_unclosed) + " unclosed action block(s)");
+    double total = 0;
+    for (const auto& s : m_shrink) {
+      total += s.drawn;
     }
+    if (total <= 0) {
+      return false;
+    }
+    for (auto& s : m_shrink) {
+      if (s.drawn > 0) {
+        s.width = std::max(0.0, s.drawn - overflow * s.drawn / total);
+      }
+    }
+    return true;
   }
 
   /**
@@ -158,7 +200,22 @@ namespace tags {
     }
 #endif
 
-    renderer.render_text(*m_ctxt, std::move(data));
+    auto* cut = cutting();
+    if (cut == nullptr) {
+      renderer.render_text(*m_ctxt, std::move(data));
+      return;
+    }
+
+    // one character at a time, to know where each ends
+    for (size_t i = 0; i < data.size();) {
+      size_t n = 1;
+      while (i + n < data.size() && (static_cast<unsigned char>(data[i + n]) & 0xC0) == 0x80) {
+        n++;
+      }
+      renderer.render_text(*m_ctxt, data.substr(i, n));
+      cut->edges.push_back(renderer.get_x(*m_ctxt) - cut->x);
+      i += n;
+    }
   }
 
   void dispatch::handle_action(renderer_interface& renderer, mousebtn btn, bool closing, const string&& cmd) {
@@ -178,34 +235,107 @@ namespace tags {
    */
   void dispatch::handle_minwidth(renderer_interface& renderer, const minwidth_value& value) {
     if (value.closing) {
-      if (!m_minwidth.empty()) {
-        close_minwidth(renderer);
-      }
+      close_regions(renderer, false);
       return;
     }
     if (m_ctxt->get_alignment() == alignment::NONE) {
       return;
     }
     renderer.begin_minwidth(*m_ctxt);
-    m_minwidth.push_back(minwidth_region{
-        m_ctxt->get_alignment(), renderer.get_x(*m_ctxt), m_action_ctxt.num_actions(), value});
+    m_regions.push_back(
+        region{m_ctxt->get_alignment(), renderer.get_x(*m_ctxt), m_action_ctxt.num_actions(), value});
   }
 
-  void dispatch::close_minwidth(renderer_interface& renderer) {
-    auto region = m_minwidth.back();
-    m_minwidth.pop_back();
-    if (region.align != m_ctxt->get_alignment()) {
-      // the renderer dropped it when the alignment changed
+  /**
+   * %{S} opens a shrinkable region, %{S+} marks the point in it to keep in view, %{S-} closes it. One inside
+   * another shrinks with it.
+   */
+  void dispatch::handle_shrink(renderer_interface& renderer, shrinktag tag) {
+    if (tag == shrinktag::CLOSE) {
+      close_regions(renderer, true);
       return;
     }
-    double moved = renderer.end_minwidth(*m_ctxt, region.value.width, region.value.side);
-    if (moved > 0) {
-      m_action_ctxt.shift_since(region.align, region.first_action, region.x, moved);
+    if (m_ctxt->get_alignment() == alignment::NONE) {
+      return;
+    }
+
+    region* outer = nullptr;
+    for (auto& r : m_regions) {
+      if (r.shrink && r.index != NO_SHRINK) {
+        outer = &r;
+      }
+    }
+
+    if (tag == shrinktag::KEEP) {
+      if (outer != nullptr) {
+        outer->keep = renderer.get_x(*m_ctxt) - outer->x;
+      }
+      return;
+    }
+
+    region opened{m_ctxt->get_alignment(), renderer.get_x(*m_ctxt), m_action_ctxt.num_actions(),
+        minwidth_value{ZERO_PX_EXTENT, 'l', false}};
+    opened.shrink = true;
+    opened.index = NO_SHRINK;
+    if (outer == nullptr) {
+      opened.index = m_shrink_count++;
+      if (opened.index == m_shrink.size()) {
+        m_shrink.push_back(shrink{0, -1});
+      }
+      if (m_shrink[opened.index].width >= 0) {
+        renderer.begin_shrink(*m_ctxt);
+      }
+    }
+    m_regions.push_back(std::move(opened));
+  }
+
+  dispatch::region* dispatch::cutting() {
+    for (auto& r : m_regions) {
+      if (r.shrink && r.index != NO_SHRINK && m_shrink[r.index].width >= 0) {
+        return &r;
+      }
+    }
+    return nullptr;
+  }
+
+  /**
+   * Closes the innermost region of a kind and those opened in it; nothing when none is open
+   */
+  void dispatch::close_regions(renderer_interface& renderer, bool shrink) {
+    auto found = std::find_if(
+        m_regions.rbegin(), m_regions.rend(), [shrink](const region& r) { return r.shrink == shrink; });
+    auto n = found == m_regions.rend() ? 0 : found - m_regions.rbegin() + 1;
+    while (n-- > 0) {
+      close_region(renderer);
+    }
+  }
+
+  void dispatch::close_region(renderer_interface& renderer) {
+    auto closed = std::move(m_regions.back());
+    m_regions.pop_back();
+
+    if (!closed.shrink) {
+      double moved = renderer.end_minwidth(*m_ctxt, closed.value.width, closed.value.side);
+      if (moved > 0) {
+        m_action_ctxt.shift_since(closed.align, closed.first_action, closed.x, moved);
+      }
+      return;
+    }
+
+    if (closed.index == NO_SHRINK) {
+      return;
+    }
+    auto& plan = m_shrink[closed.index];
+    if (plan.width >= 0) {
+      auto window = renderer.end_shrink(*m_ctxt, plan.width, closed.keep, closed.edges);
+      m_action_ctxt.cut_region(closed.align, closed.x, window);
+    } else if (closed.align == alignment::LEFT) {
+      plan.drawn = renderer.get_x(*m_ctxt) - closed.x;
     }
   }
 
   void dispatch::handle_alignment(renderer_interface& renderer, alignment a) {
-    m_minwidth.clear();
+    m_regions.clear();
     m_ctxt->apply_alignment(a);
     renderer.change_alignment(*m_ctxt);
   }

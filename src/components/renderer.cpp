@@ -20,6 +20,8 @@
 POLYBAR_NS
 
 static constexpr double BLOCK_GAP{20.0};
+/// Stands for the hidden text of a shrinkable region (%{S})
+static constexpr const char* ELLIPSIS{"\xe2\x80\xa6"};
 
 /**
  * Create instance
@@ -423,48 +425,10 @@ double renderer::block_x(alignment a) const {
         min_pos += BLOCK_GAP;
       }
 
-      double right_width = block_w(alignment::RIGHT);
-      /*
-       * The rightmost x position this block can end at
-       *
-       * We can't use block_x(alignment::RIGHT) because that would lead to infinite recursion
-       */
-      double max_pos = m_rect.width - right_width;
-
-      if (right_width != 0) {
-        max_pos -= BLOCK_GAP;
-      }
-
-      /*
-       * x position of the center of this block
-       *
-       * With fixed-center this will be the center of the bar unless it is pushed to the left by a large right block
-       * Without fixed-center this will be the middle between the end of the left and the start of the right block.
-       */
-      double base_pos{0.0};
-
-      if (m_fixedcenter) {
-        /*
-         * This is in the middle of the *bar*. Not just the middle of m_rect because this way we need to account for the
-         * tray.
-         *
-         * The resulting position is relative to the very left of the bar (including border and tray), so we need to
-         * compensate for that by subtracting m_rect.x
-         */
-        base_pos = m_bar.size.w / 2.0 - m_rect.x;
-
-        /*
-         * The center block can be moved to the left if the right block is too large
-         */
-        base_pos = std::min(base_pos, max_pos - block_w(a) / 2.0);
-      } else {
-        base_pos = (min_pos + max_pos) / 2.0;
-      }
-
       /*
        * The left block always has priority (even with fixed-center = true)
        */
-      return std::max(base_pos - block_w(a) / 2.0, min_pos);
+      return std::max(center_rest(), min_pos);
     }
     case alignment::RIGHT: {
       /*
@@ -490,6 +454,65 @@ double renderer::block_x(alignment a) const {
     default:
       return 0.0;
   }
+}
+
+/**
+ * The rightmost x position the blocks before the right one can end at
+ *
+ * block_x(alignment::RIGHT) depends on those blocks, so it can't tell
+ */
+double renderer::right_limit() const {
+  double right_width = block_w(alignment::RIGHT);
+  return m_rect.width - right_width - (right_width != 0 ? BLOCK_GAP : 0);
+}
+
+/**
+ * The x position of the center block where no left block pushes it
+ */
+double renderer::center_rest() const {
+  double width = block_w(alignment::CENTER);
+  /*
+   * x position of the center of the block
+   *
+   * With fixed-center this will be the center of the bar unless it is pushed to the left by a large right block
+   * Without fixed-center this will be the middle between the end of the left and the start of the right block.
+   */
+  double base_pos{0.0};
+
+  if (m_fixedcenter) {
+    /*
+     * This is in the middle of the *bar*. Not just the middle of m_rect because this way we need to account for the
+     * tray.
+     *
+     * The resulting position is relative to the very left of the bar (including border and tray), so we need to
+     * compensate for that by subtracting m_rect.x
+     */
+    base_pos = m_bar.size.w / 2.0 - m_rect.x;
+
+    /*
+     * The center block can be moved to the left if the right block is too large
+     */
+    base_pos = std::min(base_pos, right_limit() - width / 2.0);
+  } else {
+    double left_width = block_w(alignment::LEFT);
+    base_pos = (left_width + (left_width != 0 ? BLOCK_GAP : 0) + right_limit()) / 2.0;
+  }
+
+  return base_pos - width / 2.0;
+}
+
+double renderer::left_overflow() const {
+  double left_width = block_w(alignment::LEFT);
+  if (left_width == 0) {
+    return 0;
+  }
+  double center_width = block_w(alignment::CENTER);
+  if (center_width == 0) {
+    return left_width - right_limit();
+  }
+  // without fixed-center, the center moves between the others: up to the right block
+  double limit = m_fixedcenter ? center_rest() : right_limit() - center_width;
+  return left_width + BLOCK_GAP - limit;
 }
 
 /**
@@ -842,7 +865,7 @@ void renderer::begin_minwidth(const tags::context& ctxt) {
     return;
   }
   m_context->push();
-  m_minwidth.push_back(minwidth_region{m_align, m_blocks[m_align].x, ctxt});
+  m_minwidth.push_back(minwidth_region{m_align, m_blocks[m_align].x, ctxt, m_blocks[m_align].width});
 }
 
 double renderer::end_minwidth(const tags::context&, extent_val width, char side) {
@@ -877,6 +900,83 @@ double renderer::end_minwidth(const tags::context&, extent_val width, char side)
   m_blocks[m_align].x = region.x;
   increase_x(drawn + pad);
   return before;
+}
+
+void renderer::begin_shrink(const tags::context& ctxt) {
+  begin_minwidth(ctxt);
+}
+
+tags::shrink_window renderer::end_shrink(
+    const tags::context&, double width, double keep, const vector<double>& edges) {
+  if (m_minwidth.empty() || m_minwidth.back().align != m_align) {
+    return {0, 0, 0, 0};
+  }
+  auto region = m_minwidth.back();
+  m_minwidth.pop_back();
+
+  cairo_pattern_t* contents{nullptr};
+  m_context->pop(&contents);
+
+  auto& block = m_blocks[m_align];
+  double drawn = block.x - region.x;
+  auto rewind = [&] {
+    block.x = region.x;
+    block.width = std::max(region.width, region.x);
+  };
+
+  // how wide is the ellipsis?
+  rewind();
+  m_context->push();
+  render_text(region.opened, string{ELLIPSIS});
+  double dots = block.x - region.x;
+  cairo_pattern_t* discard{nullptr};
+  m_context->pop(&discard);
+  m_context->destroy(&discard);
+  rewind();
+
+  auto window = tags::fit_shrink_window(drawn, width, dots, keep, edges);
+  if (window.lead > 0) {
+    render_text(region.opened, string{ELLIPSIS});
+  }
+
+  // moved by whole pixels: a fraction would blur the text
+  double x = m_rect.x + block.x;
+  cairo_matrix_t move;
+  cairo_matrix_init_translate(&move, std::round(region.x + window.from - block.x), 0);
+  cairo_pattern_set_matrix(contents, &move);
+  m_context->save();
+  *m_context << cairo::rect{
+      x, static_cast<double>(m_rect.y), window.to - window.from, static_cast<double>(m_rect.height)};
+  m_context->clip();
+  *m_context << contents;
+  m_context->paint();
+  m_context->restore();
+  m_context->destroy(&contents);
+  increase_x(window.to - window.from);
+
+  if (window.tail > 0) {
+    render_text(region.opened, string{ELLIPSIS});
+  }
+  return window;
+}
+
+/**
+ * Back to the state after begin(), for another pass over the contents
+ */
+void renderer::restart() {
+  drop_minwidth();
+  if (m_align != alignment::NONE) {
+    pop_block(m_align);
+  }
+  for (auto&& b : m_blocks) {
+    if (b.second.pattern != nullptr) {
+      m_context->destroy(&b.second.pattern);
+    }
+    b.second.x = 0;
+    b.second.y = 0;
+    b.second.width = 0;
+  }
+  m_align = alignment::NONE;
 }
 
 void renderer::drop_minwidth() {

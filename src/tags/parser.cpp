@@ -232,6 +232,7 @@ namespace tags {
       case 'c': sub.format = syntaxtag::c; break;
       case 'r': sub.format = syntaxtag::r; break;
       case 'W': sub.format = syntaxtag::W; break;
+      case 'S': sub.format = syntaxtag::S; break;
 
       case '+': sub.activation = attr_activation::ON; break;
       case '-': sub.activation = attr_activation::OFF; break;
@@ -257,6 +258,7 @@ namespace tags {
       case 'c':
       case 'r':
       case 'W':
+      case 'S':
         type = tag_type::FORMAT;
         break;
 
@@ -292,6 +294,9 @@ namespace tags {
         break;
       case 'W':
         tag_data.minwidth = parse_minwidth();
+        break;
+      case 'S':
+        tag_data.shrink = parse_shrink();
         break;
       case 'P':
         tag_data.ctrl = parse_control();
@@ -399,6 +404,19 @@ namespace tags {
     } catch (const std::exception& err) {
       throw minwidth_error(s, err.what());
     }
+  }
+
+  shrinktag parser::parse_shrink() {
+    string s = get_tag_value();
+
+    if (s.empty()) {
+      return shrinktag::OPEN;
+    } else if (s == "+") {
+      return shrinktag::KEEP;
+    } else if (s == "-") {
+      return shrinktag::CLOSE;
+    }
+    throw shrink_error(s, "It takes nothing, + or -");
   }
 
   extent_val parser::parse_offset() {

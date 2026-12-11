@@ -39,7 +39,11 @@ namespace tags {
     void handle_control(renderer_interface& renderer, controltag ctrl);
     int named_font(const bar_settings& bar, const string& name);
     void handle_minwidth(renderer_interface& renderer, const minwidth_value& value);
-    void close_minwidth(renderer_interface& renderer);
+    void close_region(renderer_interface& renderer);
+    void close_regions(renderer_interface& renderer, bool shrink);
+    void handle_shrink(renderer_interface& renderer, shrinktag tag);
+    void render(const bar_settings& bar, renderer_interface& renderer, const string& data);
+    bool plan_shrink(double overflow);
 
    private:
     const logger& m_log;
@@ -48,14 +52,32 @@ namespace tags {
     action_context& m_action_ctxt;
     std::set<string> m_unknown_fonts;
 
-    /// The open %{W} regions, innermost last
-    struct minwidth_region {
+    /// The open %{W} and %{S} regions, innermost last
+    struct region {
       alignment align;
       double x;
       size_t first_action;
       minwidth_value value;
+      /// for %{S}: which of m_shrink it is (NO_SHRINK for one inside another), a point to keep in view, and
+      /// where its characters start and end, both from x
+      bool shrink{false};
+      size_t index{0};
+      double keep{-1};
+      vector<double> edges{};
     };
-    vector<minwidth_region> m_minwidth;
+    vector<region> m_regions;
+
+    static constexpr size_t NO_SHRINK = -1;
+
+    /// The %{S} regions in order: their width drawn whole, and the width to cut them to (negative: not cut)
+    struct shrink {
+      double drawn;
+      double width;
+    };
+    vector<shrink> m_shrink;
+    size_t m_shrink_count{0};
+    /// the region on m_regions being cut, if any
+    region* cutting();
   };
 } // namespace tags
 

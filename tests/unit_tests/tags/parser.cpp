@@ -90,6 +90,12 @@ class TestableTagParser : public parser {
     EXPECT_TRUE(current.tag_data.minwidth.closing);
   }
 
+  void expect_shrink(shrinktag exp) {
+    set_current();
+    assert_format(syntaxtag::S);
+    EXPECT_EQ(exp, current.tag_data.shrink);
+  }
+
   void expect_font_named(const string& exp) {
     set_current();
     assert_format(syntaxtag::T);
@@ -380,6 +386,19 @@ TEST_F(TagParserTest, minwidth) {
   p.expect_minwidth(extent_val{extent_type::PIXEL, 5}, 'c');
   p.expect_minwidth_close();
   p.expect_done();
+}
+
+TEST_F(TagParserTest, shrink) {
+  p.setup_parser_test("%{S}ab%{S+}c%{S-}");
+  p.expect_shrink(shrinktag::OPEN);
+  p.expect_text("ab");
+  p.expect_shrink(shrinktag::KEEP);
+  p.expect_text("c");
+  p.expect_shrink(shrinktag::CLOSE);
+  p.expect_done();
+
+  p.setup_parser_test("%{Sx}");
+  EXPECT_THROW(p.next_element(), tags::shrink_error);
 }
 
 TEST_F(TagParserTest, offset) {

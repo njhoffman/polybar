@@ -75,12 +75,61 @@ class FakeRenderer : public renderer_interface {
 
   vector<double> minwidth_start;
 
- private:
+ protected:
   map<alignment, int> block_x = {
       {alignment::LEFT, 0},
       {alignment::CENTER, 0},
       {alignment::RIGHT, 0},
   };
+};
+
+/**
+ * A FakeRenderer whose left block has room for limit pixels, with an ellipsis of one
+ */
+class ShrinkRenderer : public FakeRenderer {
+ public:
+  ShrinkRenderer(action_context& action_ctxt, int limit) : FakeRenderer(action_ctxt), limit(limit){};
+
+  double left_overflow() const override {
+    return block_x.at(alignment::LEFT) - limit;
+  }
+
+  void restart() override {
+    EXPECT_TRUE(starts.empty());
+    restarts++;
+    text.clear();
+    for (auto& b : block_x) {
+      b.second = 0;
+    }
+  }
+
+  void render_text(const tags::context& ctxt, const string&& str) override {
+    if (ctxt.get_alignment() == alignment::LEFT) {
+      text += str;
+    }
+    FakeRenderer::render_text(ctxt, string{str});
+  }
+
+  void begin_shrink(const tags::context& ctxt) override {
+    starts.push_back(block_x[ctxt.get_alignment()]);
+  }
+
+  shrink_window end_shrink(
+      const tags::context& ctxt, double width, double keep, const vector<double>& edges) override {
+    int start = starts.back();
+    starts.pop_back();
+    auto w = fit_shrink_window(block_x[ctxt.get_alignment()] - start, width, 1, keep, edges);
+    text = text.substr(0, start) + (w.lead ? "~" : "") + text.substr(start + w.from, w.to - w.from) +
+           (w.tail ? "~" : "");
+    block_x[ctxt.get_alignment()] = start + w.width();
+    return w;
+  }
+
+  int limit;
+  int restarts{0};
+  /// what the left block shows
+  string text;
+  vector<int> starts;
 };
 
 class MockRenderer : public renderer_interface {
@@ -298,6 +347,90 @@ TEST_F(DispatchTest, minwidthDroppedOnAlignmentChange) {
   EXPECT_CALL(r, begin_minwidth(_)).Times(1);
   EXPECT_CALL(r, end_minwidth(_, _, _)).Times(0);
   m_dispatch->parse(settings, r, "%{l}%{W12}x%{r}y%{W-}");
+}
+
+TEST_F(DispatchTest, shrinkFits) {
+  bar_settings settings;
+  ShrinkRenderer s{*m_action_ctxt, 5};
+  m_dispatch->parse(settings, s, "%{l}a%{S}bcd%{S-}e");
+  EXPECT_EQ("abcde", s.text);
+  EXPECT_EQ(0, s.restarts);
+}
+
+TEST_F(DispatchTest, shrinkCuts) {
+  bar_settings settings;
+  ShrinkRenderer s{*m_action_ctxt, 6};
+  m_dispatch->parse(settings, s, "%{l}ab%{S}cde%{F#f00}fgh%{F-}%{S-}ij%{c}center");
+  EXPECT_EQ("abc~ij", s.text);
+  EXPECT_EQ(1, s.restarts);
+  // the next text is measured afresh
+  s.restart();
+  m_dispatch->parse(settings, s, "%{l}ab%{S}cd%{S-}ij");
+  EXPECT_EQ("abcdij", s.text);
+}
+
+TEST_F(DispatchTest, shrinkNothingToCut) {
+  bar_settings settings;
+  ShrinkRenderer s{*m_action_ctxt, 3};
+  m_dispatch->parse(settings, s, "%{l}abcdef%{r}%{S}right%{S-}");
+  EXPECT_EQ("abcdef", s.text);
+  EXPECT_EQ(0, s.restarts);
+}
+
+TEST_F(DispatchTest, shrinkToNothing) {
+  bar_settings settings;
+  ShrinkRenderer s{*m_action_ctxt, 3};
+  m_dispatch->parse(settings, s, "%{l}abcd%{S}ef%{S-}gh");
+  EXPECT_EQ("abcdgh", s.text);
+}
+
+TEST_F(DispatchTest, shrinkKeepsAPoint) {
+  bar_settings settings;
+  ShrinkRenderer s{*m_action_ctxt, 8};
+  m_dispatch->parse(settings, s, "%{l}%{S}abcdefghij%{S+}kl%{S-}xy");
+  EXPECT_EQ("~hijklxy", s.text);
+}
+
+TEST_F(DispatchTest, shrinkSharedOut) {
+  bar_settings settings;
+  ShrinkRenderer s{*m_action_ctxt, 9};
+  // 6 px too wide: the one twice as wide loses 4, the other 2
+  m_dispatch->parse(settings, s, "%{l}%{S}abcdefgh%{S-}-%{S}ijkl%{S-}--");
+  EXPECT_EQ("abc~-i~--", s.text);
+}
+
+TEST_F(DispatchTest, shrinkNestedAndMismatched) {
+  bar_settings settings;
+  ShrinkRenderer s{*m_action_ctxt, 6};
+  m_dispatch->parse(settings, s, "%{l}%{S-}a%{S}bc%{S}defg%{S-}%{S-}%{W-}h");
+  EXPECT_EQ("abcd~h", s.text);
+  // a minimum width region around it closes it; left open, it ends with the block
+  ShrinkRenderer u{*m_action_ctxt, 6};
+  m_dispatch->parse(settings, u, "%{l}%{W1px}a%{S}bcdefg%{W-}h%{S-}%{c}c");
+  EXPECT_EQ("abcd~h", u.text);
+  EXPECT_TRUE(u.minwidth_start.empty());
+}
+
+TEST_F(DispatchTest, shrinkMovesActions) {
+  bar_settings settings;
+  ShrinkRenderer s{*m_action_ctxt, 8};
+  m_dispatch->parse(settings, s, "%{l}%{A1:all:}ab%{S}cdefghij%{S-}k%{A}%{A1:next:}l%{A}");
+  EXPECT_EQ("abcde~kl", s.text);
+
+  const auto& actions = m_action_ctxt->get_blocks();
+  ASSERT_EQ(2, actions.size());
+  EXPECT_EQ(0, actions[0].start_x);
+  EXPECT_EQ(7, actions[0].end_x);
+  EXPECT_EQ(7, actions[1].start_x);
+  EXPECT_EQ(8, actions[1].end_x);
+}
+
+TEST_F(DispatchTest, shrinkCutsWholeCharacters) {
+  bar_settings settings;
+  ShrinkRenderer s{*m_action_ctxt, 6};
+  // two bytes each, so two of the fake renderer's pixels
+  m_dispatch->parse(settings, s, "%{l}%{S}\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9%{S-}");
+  EXPECT_EQ("\xc3\xa9\xc3\xa9~", s.text);
 }
 
 TEST_F(DispatchTest, actionOffsetStart) {
