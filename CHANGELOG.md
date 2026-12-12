@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.58] - 2026-12-12
+### Added
+- `just lint` (`common/lint.sh`): clang-format on the lines changed since `origin/master` (and new files), clang-tidy on the changed `.cpp` files (`just lint all` for every one, `just lint FILE...` for some), as findings `test-progress lint` reads. Formatting uses `common/clang-format-lint.yaml`, which makes current clang-format keep the repo's style; untouched upstream lines are not checked.
+
 ## [3.7.2-nh.57] - 2026-12-12
 ### Added
 - A documentation page, Inactive monitors and background gradients, for the `inactive-*` keys and `background-gradient`, and why module backgrounds should use `%{B-}`.
