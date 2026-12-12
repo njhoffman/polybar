@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# common/lint.sh [all | FILE...]: clang-format and clang-tidy over what the
+# common/lint.sh [fix] [all | FILE...]: clang-format and clang-tidy over what the
 # fork changes, as file:line findings (just lint; test-progress lint reads them).
 #
 # clang-format checks only the lines changed since BASE (default origin/master;
@@ -11,11 +11,19 @@
 # since BASE; `all` checks every .cpp in src/, FILE... those given. Needs
 # build/tests (just build) for compile_commands.json and generated headers.
 # Exits 1 on a format finding or a clang-tidy error; clang-tidy warnings are
-# printed (test-progress lint counts them) without failing.
+# printed (test-progress lint counts them) without failing. With fix first,
+# clang-format rewrites those lines in place instead (clang-tidy is skipped).
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
 base=${LINT_BASE:-origin/master}
 jobs=$(nproc)
+format_mode=(--dry-run --Werror)
+fix=false
+if [[ ${1-} == fix ]]; then
+  fix=true
+  format_mode=(-i)
+  shift
+fi
 cxx='\.(cpp|hpp)$'
 dirs='^(src|include|tests|benchmarks)/'
 
@@ -48,8 +56,11 @@ for f in "${files[@]}"; do
   if git cat-file -e "$base:$f" 2>/dev/null && ((${#lines[@]} == 0)); then
     continue
   fi
-  clang-format --style=file:common/clang-format-lint.yaml --dry-run --Werror "${lines[@]}" "$f" || status=1
+  clang-format --style=file:common/clang-format-lint.yaml "${format_mode[@]}" "${lines[@]}" "$f" || status=1
 done
+if $fix; then
+  exit "$status"
+fi
 
 if [[ ${1-} == all ]]; then
   mapfile -t tidy < <(git ls-files 'src/*.cpp')

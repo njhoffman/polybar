@@ -298,14 +298,9 @@ int run(int argc, char** argv) {
 
   string socket_path;
 
-  auto help_pos = find_if(args.begin(), args.end(), [](const string& a) { return a == "-h" || a == "--help"; });
-  if (help_pos != args.end()) {
-    string prog{exec};
-    prog = prog.substr(prog.rfind('/') + 1);
-    fputs(cli_help::render(cli::msg_help(prog), cli_help::color_wanted(STDOUT_FILENO), cli_help::width_of(STDOUT_FILENO))
-              .c_str(),
-        stdout);
-    return EXIT_SUCCESS;
+  // --help, -h, COMMAND --help, help [COMMAND | TOPIC]: no sockets touched
+  if (auto topic = cli::help_topic("polybar-msg", {args.begin(), args.end()})) {
+    return cli::print_help("polybar-msg", *topic);
   }
 
   if (!args.empty() && args[0] == "--list-pids") {
@@ -346,6 +341,11 @@ int run(int argc, char** argv) {
 
     args.pop_front();
     args.pop_front();
+  }
+
+  // An unknown command fails before any socket is looked at (or a stale one removed)
+  if (!args.empty() && !validate_type(args[0])) {
+    error("\"" + args[0] + "\" is not a valid message type; see " + string{exec} + " --help");
   }
 
   // If no pid was given, search for all open sockets.

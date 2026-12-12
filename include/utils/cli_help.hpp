@@ -5,41 +5,44 @@
 POLYBAR_NS
 
 /**
- * --help pages for polybar and polybar-msg: grouped options, examples and
- * notes, colored like notifyd's (headings bold blue, the program bold magenta,
- * short flags green, long flags cyan, arguments yellow).
+ * Help pages for polybar and polybar-msg in help-format v1: line 1
+ * `NAME [SUB] - summary`, then Usage, Description, Commands, Arguments,
+ * Switches, Environment, Files, Examples and See also, each optional but
+ * Usage, and an optional closing line. Headings bold, command and switch
+ * names in one accent color, placeholders underlined, the allowed values and
+ * default at the end of a description dim; the plain text has the same
+ * layout.
  */
 namespace cli_help {
-struct row {
-  string flag;      // "-c", or empty
-  string flag_long; // "--config", or a command name when command is set
-  string arg;       // "FILE", or empty
-  string desc;
-  bool command{false}; // a polybar-msg command (action, cmd, hook) rather than an option
-};
-
-struct section {
-  string title;
-  vector<row> rows;
-};
+  /**
+   * A row of a two-column table: a command (`action`), an argument (`BAR`,
+   * `show`), a switch (`-c, --config=FILE`) or a variable (`NO_COLOR`). A row
+   * with an empty name is a blank line, between groups of switches.
+   */
+  struct row {
+    string name;
+    string desc;
+  };
 
 struct example {
-  string command;
+  string command;  // a whole command, as typed
   string desc;
-};
-
-struct note {
-  string title; // "files"; empty for a plain paragraph
-  string text;
 };
 
 struct page {
-  string prog;
-  string usage; // after the program name: "[OPTION]... [BAR]"
-  string description;
-  vector<section> sections;
+  string name;           // "polybar", "polybar-msg cmd", "polybar trace"
+  string summary;        // at most 70 characters, no final period
+  vector<string> usage;  // whole lines: "polybar [switches] [BAR]"
+  string description;    // paragraphs, separated by "\n"
+  vector<row> commands;
+  vector<row> arguments;
+  vector<row> switches;
+  string global_switches;  // "polybar-msg --help": ends Switches with "Global switches: ..."
+  vector<row> environment;
+  string files;
   vector<example> examples;
-  vector<note> notes;
+  string see_also;
+  string closing;  // a last line after the sections: "Run polybar-msg COMMAND --help for details."
 };
 
 /**
@@ -49,13 +52,14 @@ string render(const page& p, bool color, size_t width = 80);
 
 /**
  * Whether help written to fd should be colored: NO_COLOR (set, not empty)
- * turns colors off, FORCE_COLOR or CLICOLOR_FORCE (not empty or 0) on;
+ * turns colors off, CLICOLOR_FORCE or FORCE_COLOR (not empty or 0) on;
  * otherwise when fd is a terminal and TERM is not dumb.
  */
 bool color_wanted(int fd);
 
 /**
- * The terminal width of fd, between 60 and 100; 80 when it is not a terminal.
+ * The width to wrap help to: FZF_PREVIEW_COLUMNS, else COLUMNS, else the
+ * terminal width of fd, at most 100 (and at least 40); 80 when none is known.
  */
 size_t width_of(int fd);
 

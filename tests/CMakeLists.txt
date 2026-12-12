@@ -66,6 +66,15 @@ add_unit_test(components/bar_background)
 add_unit_test(components/font_slots)
 add_unit_test(components/module_actions)
 target_compile_definitions(unit_test.components_module_actions PRIVATE POLYBAR_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+target_compile_definitions(unit_test.components_cli PRIVATE POLYBAR_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+
+# the help of both programs: same text for help SUB and SUB --help, unknown
+# topics fail, each run timed (help-format v1: a warning above 300 ms, a
+# failure above 2 s); needs the polybar and polybar-msg targets built
+add_test(NAME help
+  COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/scripts/help.sh $<TARGET_FILE:polybar> $<TARGET_FILE:polybar-msg>)
+set_tests_properties(help PROPERTIES TIMEOUT 120 PASS_REGULAR_EXPRESSION "(^|\n)ok\n" LABELS help)
+add_dependencies(all_unit_tests polybar polybar-msg)
 add_unit_test(components/config)
 add_unit_test(components/config_parser)
 add_unit_test(drawtypes/label)

@@ -3,12 +3,24 @@ polybar(1)
 
 SYNOPSIS
 --------
-**polybar** [*OPTIONS*]... [*BAR*]
+| **polybar** [*OPTIONS*]... [*BAR*]
+| **polybar** **help** [*TOPIC*]
 
 DESCRIPTION
 -----------
 Polybar aims to help users build beautiful and highly customizable status bars for their desktop environment, without the need of having a black belt in shell scripting.
 If the *BAR* argument is not provided and the configuration file only contains one bar definition, polybar will display this bar.
+
+``help`` as the first argument is a command, not a bar: to run a bar named
+``help``, write **polybar** ``-- help``.
+
+COMMANDS
+--------
+
+**help** [*TOPIC*]
+  Print the help (the same as ``--help``), or the help of *TOPIC*: a log
+  level (``error``, ``warning``, ``notice``, ``info``, ``trace``) or a shell
+  (``zsh``, ``bash``, ``fish``), and exit. An unknown topic is an error.
 
 OPTIONS
 -------
@@ -20,7 +32,9 @@ An option's value can follow it as the next argument or after ``=``:
 
 .. option:: -h, --help
 
-   Display help text and exit
+   Display help text and exit. The help wraps to ``FZF_PREVIEW_COLUMNS``, else
+   ``COLUMNS``, else the terminal's width (at most 100 columns; 80 when none is
+   known). **polybar** ``help --help`` describes the **help** command.
 
 .. option:: -v, --version
 
@@ -131,6 +145,9 @@ ENVIRONMENT
 
 ``NO_COLOR``
   When set and not empty, ``--help`` prints no colors.
+
+``FZF_PREVIEW_COLUMNS``, ``COLUMNS``
+  The width ``--help`` wraps to, the first that is set (at most 100).
 
 ``FORCE_COLOR``, ``CLICOLOR_FORCE``
   When set and neither empty nor ``0``, ``--help`` prints colors even when

@@ -102,7 +102,9 @@ Found while adding the config's gpu sparkline and steadying the cpu label (`~/.c
     Found 2026-12-12: the installed clang-format 23 flags 218 of 287 files (namespace indentation, as it no longer reads the `POLYBAR_NS` macro as a namespace; `} // namespace` comments; include order), so a whole-tree format check is noise; `NamespaceIndentation: All` still leaves 172. Upstream pins no version (`cmake/04-targets.cmake` runs plain `clang-format`). Needs a decision: pin the clang-format that matches upstream's formatting (a uv tool), or check only changed lines (`git clang-format --diff origin/master`), accepting drift on new files. clang-tidy works on changed files (about 30 s for bar.cpp, 44 findings, mostly upstream code) once `.clang-tidy` drops `AnalyzeTemporaryDtors` (done in nh.57).
     Done in nh.58: `just lint` (`common/lint.sh`) checks only changed lines (and new files), in `common/clang-format-lint.yaml`, the `.clang-format` settings that make clang-format 23 keep the repo's style; no pinned download.
 
-## 12. Bar background (2026-12-12)
+## Completed
+
+### 12. Bar background (completed 2026-12-12)
 
 - [x] **Document the inactive-monitor keys.** (p2) [docs] (added 2026-12-12) (done 2026-12-12 05:34) `inactive-background`, `-N`, `-gradient`, `-opacity`, `inactive-opacity` and `background-gradient` are only in CHANGELOG.md.
     Fork features such as shrinkable text and format-minwidth have a page under `doc/user/`; these keys have none, and the generated man page does not list them. A `doc/user/inactive-monitor.rst` (how "active" is decided from `_NET_CURRENT_DESKTOP`/`_NET_DESKTOP_VIEWPORT`, precedence of the keys, the edge-to-middle fade example, the need for a compositor) linked from `doc/index.rst`.
@@ -117,9 +119,9 @@ Found while adding the config's gpu sparkline and steadying the cpu label (`~/.c
 - [x] **Vertical gradient ends at the bar height, not the inner area's bottom.** (p3) [bug] (added 2026-12-12) (done 2026-12-12 05:34) `renderer::fill_background` passes `y2 = m_rect.height` instead of `m_rect.y + m_rect.height`.
     With `border-top-size` the vertical gradient ends that many pixels early (the bottom bar has a 2 px top border). Upstream code; check against a bar with a thick top border on Xvfb before changing (`xprops.py pixel`).
 
-## 13. Help format (2026-12-12)
+### 13. Help format (completed 2026-12-12)
 
-- [ ] **Help and completion in help-format v1, with its completion data.** (p2) [feature] (added 2026-12-12)
+- [x] **Help and completion in help-format v1, with its completion data.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 05:58)
   `polybar`, `polybar-msg`: the "--help format" and its "Completion data" rule in `~/.claude/CLAUDE.md` (settled with
   the musicman and fzf-tab sessions, 2026-12-11/12; fzf-tab's list and previews read it):
   - `--help`, `SUB --help`, `-h` and `help SUB` the same text: line 1 `NAME [SUB] - summary` (at most
@@ -142,8 +144,6 @@ Found while adding the config's gpu sparkline and steadying the cpu label (`~/.c
     brought in line for every command, in files the fork owns.
   When it lands, `~/.shell`'s `ftb_help_preview_commands` (zsh/plugin-configs/fzf-tab.zsh) gets
   `polybar`, `polybar-msg`, so fzf-tab previews their help.
-
-## Completed
 
 ### 1. Release and versioning (completed 2026-12-02)
 

@@ -29,6 +29,16 @@ int main(int argc, char** argv) {
     string scriptname{argv[0]};
     vector<string> args{argv + 1, argv + argc};
 
+    // --help, -h, help [TOPIC]: no config, no X
+    if (auto topic = cli::help_topic("polybar", args)) {
+      return cli::print_help("polybar", *topic);
+    }
+    // -- ends the switches (polybar -- help runs a bar named help)
+    auto dashdash = std::find(args.begin(), args.end(), "--");
+    if (dashdash != args.end()) {
+      args.erase(dashdash);
+    }
+
     command_line::parser::make_type cli{command_line::parser::make(move(scriptname), move(opts))};
     cli->process_input(args);
 
@@ -38,15 +48,7 @@ int main(int argc, char** argv) {
       logger.verbosity(logger::parse_verbosity(cli->get("log")));
     }
 
-    if (cli->has("help")) {
-      string prog{argv[0]};
-      prog = prog.substr(prog.rfind('/') + 1);
-      fputs(cli_help::render(cli::polybar_help(prog), cli_help::color_wanted(STDOUT_FILENO),
-                cli_help::width_of(STDOUT_FILENO))
-                .c_str(),
-          stdout);
-      return EXIT_SUCCESS;
-    } else if (cli->has("version")) {
+    if (cli->has("version")) {
       print_build_info(version_details(args));
       return EXIT_SUCCESS;
     } else if (cli->has("completion")) {

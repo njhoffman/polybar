@@ -11,17 +11,18 @@ POLYBAR_NS
 
 namespace cli_help {
 namespace {
-  constexpr const char* HEADING = "\033[1;34m";
-  constexpr const char* PROG = "\033[1;35m";
-  constexpr const char* SHORT = "\033[1;32m";
-  constexpr const char* LONG = "\033[1;36m";
-  constexpr const char* ARG = "\033[1;33m";
-  constexpr const char* COMMAND = "\033[1;32m";
+  constexpr const char* HEADING = "\033[1m";
+  constexpr const char* NAME = "\033[1;36m";
+  constexpr const char* PLACEHOLDER = "\033[4m";
+  constexpr const char* DIM = "\033[2m";
   constexpr const char* RESET = "\033[0m";
 
-  // the column option and example descriptions start at
-  constexpr size_t DESC_COLUMN = 26;
-  constexpr size_t EXAMPLE_COLUMN_MAX = 44;
+  // the description column of two-column tables: after the longest name, within these
+  constexpr size_t COLUMN_MIN = 12;
+  constexpr size_t COLUMN_MAX = 30;
+  constexpr size_t INDENT = 2;
+  constexpr size_t EXAMPLE_INDENT = 6;
+  constexpr size_t TEXT_MIN = 20;
 
   string paint(const char* code, const string& text, bool color) {
     return color && !text.empty() ? code + text + RESET : text;
@@ -32,84 +33,168 @@ namespace {
     return v != nullptr && *v != '\0';
   }
 
+  bool word_char(char c) {
+    return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '#' || c == '~' || c == '/' ||
+           c == '\'' || c == ':' || c == '.';
+  }
+
+  bool is_placeholder(const string& w) {
+    bool letter = false;
+    for (char c : w) {
+      if (std::islower(static_cast<unsigned char>(c))) {
+        return false;
+      }
+      letter = letter || std::isupper(static_cast<unsigned char>(c));
+    }
+    return letter && w.size() > 1;
+  }
+
   /*
-   * The usage line after the program name: flags in green or cyan, upper
-   * case words (FILE, BAR) in yellow, the rest as is.
+   * Names and usage lines: switches and (with literals) lowercase words in
+   * the accent color, upper case placeholders underlined, the rest as is.
+   * "switches", the placeholder for any of them, stays plain.
    */
-  string paint_usage(const string& usage, bool color) {
+  string paint_words(const string& text, bool literals, bool color) {
     if (!color) {
-      return usage;
+      return text;
     }
     string out;
     size_t i = 0;
-    while (i < usage.size()) {
-      char c = usage[i];
-      if (c == '-' && (i == 0 || !std::isalnum(static_cast<unsigned char>(usage[i - 1])))) {
-        size_t end = i;
-        while (end < usage.size() && (std::isalnum(static_cast<unsigned char>(usage[end])) || usage[end] == '-')) {
-          end++;
-        }
-        string flag = usage.substr(i, end - i);
-        out += paint(flag.compare(0, 2, "--") == 0 ? LONG : SHORT, flag, true);
-        i = end;
-      } else if (std::isupper(static_cast<unsigned char>(c))) {
-        size_t end = i;
-        while (end < usage.size() && (std::isupper(static_cast<unsigned char>(usage[end])) || usage[end] == '_')) {
-          end++;
-        }
-        string word = usage.substr(i, end - i);
-        out += word.size() > 1 ? paint(ARG, word, true) : word;
-        i = end;
-      } else {
-        out += c;
-        i++;
+    while (i < text.size()) {
+      if (!word_char(text[i]) || text[i] == '.' || text[i] == ':') {
+        out += text[i++];
+        continue;
       }
+      size_t end = i;
+      while (end < text.size() && word_char(text[end]) &&
+             !((text[end] == '.' || text[end] == ':') && (end + 1 == text.size() || text[end + 1] == ' '))) {
+        end++;
+      }
+      // a switch keeps its =VALUE apart: --config=FILE
+      string word = text.substr(i, end - i);
+      if (word[0] == '-') {
+        size_t eq = text.find('=', i);
+        if (eq != string::npos && eq < end) {
+          end = eq;
+          word = text.substr(i, end - i);
+        }
+        out += paint(NAME, word, true);
+      } else if (is_placeholder(word)) {
+        out += paint(PLACEHOLDER, word, true);
+      } else if (literals && word != "switches") {
+        out += paint(NAME, word, true);
+      } else {
+        out += word;
+      }
+      i = end;
     }
     return out;
   }
 
   /*
-   * Appends the left column (already padded or not) and the description,
-   * wrapped and indented to column.
+   * Where a description's closing "(...)" (its allowed values and default)
+   * starts, or npos
    */
-  void columns(string& out, const string& left, size_t left_len, const string& desc, size_t column, size_t width) {
-    vector<string> lines = wrap(desc, width > column + 20 ? width - column : 20);
-    out += left;
-    if (lines.empty()) {
+  size_t trailing_note(const string& desc) {
+    if (desc.empty() || desc.back() != ')') {
+      return string::npos;
+    }
+    int depth = 0;
+    for (size_t i = desc.size(); i-- > 0;) {
+      if (desc[i] == ')') {
+        depth++;
+      } else if (desc[i] == '(' && --depth == 0) {
+        return i;
+      }
+    }
+    return string::npos;
+  }
+
+  /*
+   * text wrapped to width - indent, each line indented; the part from dim_from
+   * on (an offset in text) dim
+   */
+  void lines_at(string& out, const string& text, size_t indent, size_t width, bool color, size_t dim_from,
+      bool first_inline = false) {
+    auto lines = wrap(text, width > indent + TEXT_MIN ? width - indent : TEXT_MIN);
+    size_t offset = 0;
+    for (size_t n = 0; n < lines.size(); n++) {
+      const auto& line = lines[n];
+      if (!(first_inline && n == 0)) {
+        out += string(indent, ' ');
+      }
+      size_t start = text.find(line, offset);
+      if (start == string::npos) {
+        start = offset;
+      }
+      if (color && dim_from != string::npos && dim_from < start + line.size()) {
+        size_t cut = dim_from > start ? dim_from - start : 0;
+        out += line.substr(0, cut) + paint(DIM, line.substr(cut), true);
+      } else {
+        out += line;
+      }
       out += "\n";
-      return;
-    }
-    if (left_len + 2 <= column) {
-      out += string(column - left_len, ' ');
-    } else {
-      out += "\n" + string(column, ' ');
-    }
-    out += lines[0] + "\n";
-    for (size_t i = 1; i < lines.size(); i++) {
-      out += string(column, ' ') + lines[i] + "\n";
+      offset = start + line.size();
     }
   }
 
-  vector<string> split_lines(const string& text) {
-    vector<string> parts;
+  void heading(string& out, const string& title, bool color) {
+    out += "\n" + paint(HEADING, title + ":", color) + "\n";
+  }
+
+  void paragraphs(string& out, const string& text, size_t width) {
     size_t start = 0;
-    while (true) {
+    while (start <= text.size()) {
       size_t nl = text.find('\n', start);
-      parts.emplace_back(text.substr(start, nl == string::npos ? string::npos : nl - start));
+      string part = text.substr(start, nl == string::npos ? string::npos : nl - start);
+      lines_at(out, part, INDENT, width, false, string::npos);
       if (nl == string::npos) {
         break;
       }
       start = nl + 1;
     }
-    return parts;
   }
 
-  void paragraph(string& out, const string& text, size_t indent, size_t width) {
-    for (const auto& part : split_lines(text)) {
-      for (const auto& line : wrap(part, width > indent + 20 ? width - indent : 20)) {
-        out += string(indent, ' ') + line + "\n";
+  // how a table paints its names
+  enum class names { LITERALS, SWITCHES, WHOLE };
+
+  void table(string& out, const vector<row>& rows, size_t column, size_t width, bool color, names how) {
+    for (const auto& r : rows) {
+      if (r.name.empty()) {
+        out += "\n";
+        continue;
+      }
+      out += string(INDENT, ' ') +
+             (how == names::WHOLE ? paint(NAME, r.name, color) : paint_words(r.name, how == names::LITERALS, color));
+      size_t len = INDENT + r.name.size();
+      if (r.desc.empty()) {
+        out += "\n";
+        continue;
+      }
+      if (len + 2 <= column) {
+        out += string(column - len, ' ');
+        lines_at(out, r.desc, column, width, color, trailing_note(r.desc), true);
+      } else {
+        out += "\n";
+        lines_at(out, r.desc, column, width, color, trailing_note(r.desc));
       }
     }
+  }
+
+  /*
+   * The description column of every table of p: after the longest name that
+   * fits within COLUMN_MAX (a longer one puts its description on the next line)
+   */
+  size_t column_of(const page& p) {
+    size_t longest = 0;
+    for (const auto* rows : {&p.commands, &p.arguments, &p.switches, &p.environment}) {
+      for (const auto& r : *rows) {
+        if (INDENT + r.name.size() + 2 <= COLUMN_MAX) {
+          longest = std::max(longest, r.name.size());
+        }
+      }
+    }
+    return std::max(COLUMN_MIN, std::min(COLUMN_MAX, INDENT + longest + 2));
   }
 } // namespace
 
@@ -146,70 +231,56 @@ vector<string> wrap(const string& text, size_t width) {
 }
 
 string render(const page& p, bool color, size_t width) {
-  string out;
-  out += paint(HEADING, "usage:", color) + " " + paint(PROG, p.prog, color);
-  if (!p.usage.empty()) {
-    out += " " + paint_usage(p.usage, color);
-  }
-  out += "\n";
+  string out = paint(NAME, p.name, color) + " - " + p.summary + "\n";
+  size_t column = column_of(p);
 
+  heading(out, "Usage", color);
+  for (const auto& u : p.usage) {
+    out += string(INDENT, ' ') + paint_words(u, true, color) + "\n";
+  }
   if (!p.description.empty()) {
-    out += "\n";
-    paragraph(out, p.description, 0, width);
+    heading(out, "Description", color);
+    paragraphs(out, p.description, width);
   }
-
-  for (const auto& s : p.sections) {
-    out += "\n" + paint(HEADING, s.title + ":", color) + "\n";
-    for (const auto& r : s.rows) {
-      string left = "  ";
-      size_t len = 2;
-      if (r.command) {
-        left += paint(COMMAND, r.flag_long, color);
-        len += r.flag_long.size();
-      } else {
-        if (r.flag.empty()) {
-          left += "    ";
-        } else {
-          left += paint(SHORT, r.flag, color) + (r.flag_long.empty() ? "" : ", ");
-          len -= r.flag_long.empty() ? 2 : 0;
-        }
-        len += 4;
-        left += paint(LONG, r.flag_long, color);
-        len += r.flag_long.size();
-      }
-      if (!r.arg.empty()) {
-        left += " " + paint(ARG, r.arg, color);
-        len += 1 + r.arg.size();
-      }
-      columns(out, left, len, r.desc, DESC_COLUMN, width);
+  if (!p.commands.empty()) {
+    heading(out, "Commands", color);
+    table(out, p.commands, column, width, color, names::LITERALS);
+  }
+  if (!p.arguments.empty()) {
+    heading(out, "Arguments", color);
+    table(out, p.arguments, column, width, color, names::LITERALS);
+  }
+  if (!p.switches.empty() || !p.global_switches.empty()) {
+    heading(out, "Switches", color);
+    table(out, p.switches, column, width, color, names::SWITCHES);
+    if (!p.global_switches.empty()) {
+      out += string(INDENT, ' ') + "Global switches: " + paint_words(p.global_switches, true, color) + "\n";
     }
   }
-
+  if (!p.environment.empty()) {
+    heading(out, "Environment", color);
+    table(out, p.environment, column, width, color, names::WHOLE);
+  }
+  if (!p.files.empty()) {
+    heading(out, "Files", color);
+    paragraphs(out, p.files, width);
+  }
   if (!p.examples.empty()) {
-    size_t column = 0;
-    for (const auto& e : p.examples) {
-      column = std::max(column, e.command.size() + 4);
-    }
-    column = std::min(column, EXAMPLE_COLUMN_MAX);
-    out += "\n" + paint(HEADING, "examples:", color) + "\n";
+    heading(out, "Examples", color);
     for (const auto& e : p.examples) {
       string cmd = e.command;
-      if (color && cmd.compare(0, p.prog.size(), p.prog) == 0 &&
-          (cmd.size() == p.prog.size() || cmd[p.prog.size()] == ' ')) {
-        cmd = paint(PROG, p.prog, true) + cmd.substr(p.prog.size());
-      }
-      columns(out, "  " + cmd, 2 + e.command.size(), e.desc, column, width);
+      size_t sp = cmd.find(' ');
+      string prog = cmd.substr(0, sp);
+      out += string(INDENT, ' ') + paint(NAME, prog, color) + (sp == string::npos ? "" : cmd.substr(sp)) + "\n";
+      lines_at(out, e.desc, EXAMPLE_INDENT, width, false, string::npos);
     }
   }
-
-  for (const auto& n : p.notes) {
-    out += "\n";
-    if (n.title.empty()) {
-      paragraph(out, n.text, 0, width);
-    } else {
-      out += paint(HEADING, n.title + ":", color) + "\n";
-      paragraph(out, n.text, 2, width);
-    }
+  if (!p.see_also.empty()) {
+    heading(out, "See also", color);
+    out += string(INDENT, ' ') + p.see_also + "\n";
+  }
+  if (!p.closing.empty()) {
+    out += "\n" + p.closing + "\n";
   }
   return out;
 }
@@ -218,7 +289,7 @@ bool color_wanted(int fd) {
   if (env_set("NO_COLOR")) {
     return false;
   }
-  for (const char* force : {"FORCE_COLOR", "CLICOLOR_FORCE"}) {
+  for (const char* force : {"CLICOLOR_FORCE", "FORCE_COLOR"}) {
     if (env_set(force) && string{std::getenv(force)} != "0") {
       return true;
     }
@@ -231,11 +302,28 @@ bool color_wanted(int fd) {
 }
 
 size_t width_of(int fd) {
-  struct winsize ws{};
-  if (isatty(fd) != 1 || ioctl(fd, TIOCGWINSZ, &ws) != 0 || ws.ws_col == 0) {
-    return 80;
+  constexpr size_t MIN = 40;
+  constexpr size_t MAX = 100;
+  constexpr size_t DEFAULT = 80;
+  size_t cols = 0;
+  for (const char* var : {"FZF_PREVIEW_COLUMNS", "COLUMNS"}) {
+    if (env_set(var)) {
+      char* end = nullptr;
+      long n = std::strtol(std::getenv(var), &end, 10);
+      if (end != nullptr && *end == '\0' && n > 0) {
+        cols = static_cast<size_t>(n);
+        break;
+      }
+    }
   }
-  return std::max<size_t>(60, std::min<size_t>(100, ws.ws_col));
+  struct winsize ws{};
+  if (cols == 0 && isatty(fd) == 1 && ioctl(fd, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0) {
+    cols = ws.ws_col;
+  }
+  if (cols == 0) {
+    return DEFAULT;
+  }
+  return std::max(MIN, std::min(MAX, cols));
 }
 } // namespace cli_help
 

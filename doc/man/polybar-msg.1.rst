@@ -6,6 +6,8 @@ SYNOPSIS
 | **polybar-msg** [*OPTIONS*] **action** *action-string*
 | **polybar-msg** [*OPTIONS*] **action** *module* *action* [*data*]
 | **polybar-msg** [*OPTIONS*] **cmd** *command*
+| **polybar-msg** [*OPTIONS*] **hook** *module* *index*
+| **polybar-msg** **help** [*COMMAND* | *TOPIC*]
 | **polybar-msg** **--list-pids**
 | **polybar-msg** **--list-modules** [*PID*]
 | **polybar-msg** **--list-actions** [*PID*]
@@ -26,6 +28,25 @@ In order for **polybar-msg** being able to send a message to a running
 **polybar** process, the bar must have IPC enabled and both **polybar-msg** and
 **polybar** must run under the same user.
 
+COMMANDS
+--------
+
+**action** *#MODULE.ACTION[.DATA]* | *MODULE* *ACTION* [*DATA*]
+  Run an action of a module (**polybar-msg** ``--list-actions`` prints them).
+
+**cmd** ``show`` | ``hide`` | ``toggle`` | ``restart`` | ``quit``
+  Show, hide, toggle, restart or quit the bars.
+
+**hook** *MODULE* *INDEX*
+  Run hook *INDEX* (counted from 1) of the ipc module *MODULE*. Deprecated:
+  use **action** ``#MODULE.hook.N``, with *N* counted from 0.
+
+**help** [*COMMAND* | *TOPIC*]
+  Print the help (the same as ``--help``), the help of *COMMAND* (the same as
+  *COMMAND* ``--help``), or of *TOPIC*: a **cmd** command or a shell (``zsh``,
+  ``bash``, ``fish``), and exit. Neither touches the bars' sockets. An unknown
+  command or topic is an error.
+
 OPTIONS
 -------
 
@@ -33,7 +54,7 @@ OPTIONS
 
 .. option:: -h, --help
 
-   Display help text and exit
+   Display help text and exit; after a command, that command's help.
 
 .. option:: -p PID
 
@@ -90,8 +111,9 @@ EXAMPLES
 ENVIRONMENT
 -----------
 
-``NO_COLOR``, ``FORCE_COLOR``, ``CLICOLOR_FORCE``
-  As for **polybar**\(1): turn the colors of ``--help`` off or on.
+``NO_COLOR``, ``FORCE_COLOR``, ``CLICOLOR_FORCE``, ``FZF_PREVIEW_COLUMNS``, ``COLUMNS``
+  As for **polybar**\(1): turn the colors of ``--help`` off or on, and set
+  its width.
 
 AUTHORS
 -------

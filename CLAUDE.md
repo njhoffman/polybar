@@ -40,7 +40,7 @@ item); history: `CHANGELOG.md` (fork releases sit between upstream's
 ## Build and test
 
 `just` lists the recipes: `build`, `test` (unit tests through test-progress),
-`test-x11`, `lint [all | FILE...]` (clang-format on changed lines, clang-tidy on changed `.cpp`; `common/lint.sh`), `release`, `bench`, `man [PAGE]`, `completions [BIN]` (writes the
+`test-x11`, `lint [fix] [all | FILE...]` (clang-format on changed lines, clang-tidy on changed `.cpp`; `fix` formats those lines in place; `common/lint.sh`), `release`, `bench`, `man [PAGE]`, `completions [BIN]` (writes the
 zsh/bash/fish scripts a build generates into your dirs), `install [REF]` (the
 recipe, newest fork tag by default), `relaunch`, `version`, `unpushed`. By hand:
 

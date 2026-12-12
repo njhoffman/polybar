@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "common.hpp"
 #include "components/command_line.hpp"
 #include "components/config.hpp"
@@ -16,11 +18,45 @@ namespace cli {
 const vector<string>& completion_shells();
 
 command_line::options polybar_options();
-cli_help::page polybar_help(const string& prog);
 
 /// polybar-msg's options; it parses its arguments itself, these feed help and completion
 command_line::options msg_options();
-cli_help::page msg_help(const string& prog);
+
+/**
+ * The help pages (help-format v1): topic empty for the program's own page,
+ * else a command (polybar-msg's action, cmd, hook; help in both) or a topic,
+ * a value a switch or command takes (a log level, a shell, a cmd command).
+ *
+ * @throws std::invalid_argument for an unknown topic
+ */
+cli_help::page polybar_help(const string& topic = "");
+cli_help::page msg_help(const string& topic = "");
+/// polybar_help or msg_help, by program ("polybar" or "polybar-msg")
+cli_help::page help_page(const string& program, const string& topic);
+
+/// program's commands (polybar: help; polybar-msg: action, cmd, hook, help) and their summaries
+vector<pair<string, string>> commands(const string& program);
+
+/// program's help topics other than its commands, with their one-line summaries
+vector<pair<string, string>> topics(const string& program);
+
+/**
+ * The help page a command line (its arguments, without the program) asks
+ * for: "" for the program's own page, a command or a topic; none when it asks
+ * for no help. -h and --help anywhere ask for it (polybar-msg COMMAND --help:
+ * the command's page), and so does help as the first operand: help TOPIC,
+ * help --help (the help command's page). After --, help is an operand like
+ * any other.
+ */
+std::optional<string> help_topic(const string& program, const vector<string>& args);
+
+/**
+ * Writes the help page of program for topic (see help_page) to stdout,
+ * colored and wrapped for it; an unknown topic is an error on stderr.
+ *
+ * @return the exit status: EXIT_SUCCESS, or EXIT_FAILURE for an unknown topic
+ */
+int print_help(const string& program, const string& topic);
 
 /**
  * The config file and bar a polybar command line runs

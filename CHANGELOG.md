@@ -37,6 +37,18 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.60] - 2026-12-12
+### Added
+- `polybar help [TOPIC]` and `polybar-msg help [COMMAND | TOPIC]`: the help of a command (the same text as `polybar-msg COMMAND --help`, which is new too), or of a topic: a log level, a `polybar-msg cmd` command or a completion shell, each with its usage, description and examples. An unknown topic is an error (exit 1).
+- The completions describe everything they offer: log levels, `cmd` commands, bars (`[bar/NAME]`) and modules; zsh groups commands, bars and topics apart, and offers the topics after `help` in all three shells.
+- A `help` test (`tests/scripts/help.sh`) runs every help page of both programs, checks that `help SUB`, `SUB --help` and `SUB -h` print the same text, and times each run (a warning above 300 ms, a failure above 2 s); a unit test fails when a switch or command is missing from the man pages.
+
+### Changed
+- `--help` of both programs follows one layout: a `NAME - summary` first line, then Usage, Description, Commands, Arguments, Switches (one table, in groups), Environment, Files, Examples and See also; headings bold, names in one accent color, placeholders underlined, values and defaults dim. It wraps to `FZF_PREVIEW_COLUMNS`, then `COLUMNS`, then the terminal (at most 100 columns), so it reads well in fzf-tab previews.
+- `help` as polybar's first argument is now the help command, not a bar: run a bar named `help` with `polybar -- help`. polybar now accepts `--` before the bar's name.
+- `polybar-msg` rejects an unknown command before it looks at the running bars, so a mistyped command no longer removes stale sockets on its way to the error.
+- `just lint fix` formats the changed lines in place, in the style `just lint` checks.
+
 ## [3.7.2-nh.59] - 2026-12-12
 ### Fixed
 - The documentation builds without errors with current docutils: the module pages' links to the value types (format, extent, percentage with offset) no longer define targets inside substitutions, which left the tray page with error markers in place of its types.
