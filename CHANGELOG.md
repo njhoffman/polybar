@@ -37,6 +37,10 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.56] - 2026-12-12
+### Fixed
+- A horizontal background gradient runs across the whole bar under the center and right modules too; each of those blocks started it over from its own left edge, so an edge-to-middle fade showed solid behind the first center module and darkened toward the middle on the right.
+
 ## [3.7.2-nh.55] - 2026-12-12
 ### Added
 - `background-gradient = horizontal` draws the `background-N` stops left to right instead of top to bottom (`vertical`, the default).
