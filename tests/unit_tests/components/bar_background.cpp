@@ -20,6 +20,21 @@ TEST(BarBackground, parseDirection) {
   EXPECT_EQ(std::nullopt, bar_background::parse_direction(""));
 }
 
+TEST(BarBackground, normalizeTurnsOneStopIntoAColor) {
+  auto s = bar_background::normalize(style{rgba{}, {blue}, true});
+  EXPECT_EQ(blue, s.color);
+  EXPECT_TRUE(s.steps.empty());
+  // two stops stay a gradient, none stays the color
+  EXPECT_EQ((vector<rgba>{red, blue}), bar_background::normalize(gradient).steps);
+  EXPECT_EQ(red, bar_background::normalize(solid).color);
+}
+
+TEST(BarBackground, inactiveOneStopIsAColor) {
+  auto s = bar_background::inactive(gradient, std::nullopt, {blue}, std::nullopt, 0.5);
+  EXPECT_EQ(rgba{0x800000FF}, s.color);
+  EXPECT_TRUE(s.steps.empty());
+}
+
 TEST(BarBackground, fade) {
   EXPECT_EQ(rgba{0x80FF0000}, bar_background::fade(red, 0.5));
   EXPECT_EQ(rgba{0x40FF0000}, bar_background::fade(rgba{0x80FF0000}, 0.5));

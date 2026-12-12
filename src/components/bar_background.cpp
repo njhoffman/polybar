@@ -17,6 +17,14 @@ namespace bar_background {
     return std::nullopt;
   }
 
+  style normalize(style s) {
+    if (s.steps.size() == 1) {
+      s.color = s.steps[0];
+      s.steps.clear();
+    }
+    return s;
+  }
+
   rgba fade(const rgba& color, double opacity) {
     if (opacity >= 1.0 || !color.has_color()) {
       return color;
@@ -40,7 +48,7 @@ namespace bar_background {
     for (auto& step : result.steps) {
       step = fade(step, opacity);
     }
-    return result;
+    return normalize(result);
   }
 }  // namespace bar_background
 

@@ -304,8 +304,13 @@ bar::bar(connection& conn, signal_emitter& emitter, const config& config, const 
   };
   m_opts.background_horizontal = parse_or_throw_direction("background-gradient").value_or(false);
 
+  // A single background-0 is a solid color
+  m_active_background =
+      bar_background::normalize({m_opts.background, m_opts.background_steps, m_opts.background_horizontal});
+  m_opts.background = m_active_background.color;
+  m_opts.background_steps = m_active_background.steps;
+
   // Inactive monitor styling
-  m_active_background = {m_opts.background, m_opts.background_steps, m_opts.background_horizontal};
   std::optional<rgba> inactive_color;
   if (m_conf.has(bs, "inactive-background")) {
     inactive_color = parse_or_throw_color("inactive-background", m_opts.background);

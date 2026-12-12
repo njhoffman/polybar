@@ -18,6 +18,9 @@ namespace bar_background {
     bool horizontal{false};
   };
 
+  /// steps of a single stop as a solid color (a gradient needs two)
+  style normalize(style s);
+
   /// A gradient direction's name: vertical (false), horizontal (true), else none
   std::optional<bool> parse_direction(const string& name);
 
