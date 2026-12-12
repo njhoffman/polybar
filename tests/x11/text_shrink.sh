@@ -37,18 +37,22 @@ trap cleanup EXIT
 sleep 1
 "$bin" -l warning -c "$d/c.ini" t >"$d/log" 2>&1 & pb=$!
 sleep 2
-px() { python3 "$here/xprops.py" pixel "$1" 10; }
+px() { python3 "$here/xprops.py" pixel "$1" "${2:-10}"; }
 fail=0
+# want X COLOR WHY [Y]: the pixel at X (row Y, default 10) is COLOR
 want() {
   local got
-  got=$(px "$1")
-  [[ $got == "$2" ]] || { echo "FAIL: x=$1 is #$got, want #$2 ($3)"; fail=1; }
+  got=$(px "$1" "${4:-10}")
+  [[ $got == "$2" ]] || { echo "FAIL: x=$1 y=${4:-10} is #$got, want #$2 ($3)"; fail=1; }
 }
 want 153 ffff00 "the center block, at its place"
 want 247 ffff00 "the center block, at its place"
 want 135 000000 "the gap before the center block"
 want 115 00ff00 "b, right after what a shows"
-want 3 000000 "a's leading ellipsis, in the bar's color"
+# above the ellipsis's dots: DejaVu Sans Mono draws them on row 10 itself
+# (2026-12-12), in subpixel colors
+want 3 000000 "a's leading ellipsis, in the bar's color" 4
+want 3 000000 "a's leading ellipsis, in the bar's color" 16
 red=
 for x in $(seq 8 4 104); do [[ $(px "$x") == ff0000 ]] && red=$x; done
 [[ -n $red ]] || { echo "FAIL: the character to keep in view is hidden"; fail=1; }
