@@ -351,6 +351,13 @@ void renderer::flush(alignment a) {
   // Clear the area covered by the block
   m_context->clear();
 
+  if (horizontal_gradient()) {
+    // The block holds only its contents (see change_alignment): the
+    // background under it, then the block over it
+    fill_background();
+    *m_context << CAIRO_OPERATOR_OVER;
+  }
+
   *m_context << cairo::translate{x, 0.0};
   *m_context << m_blocks[a].pattern;
   m_context->paint();
@@ -542,6 +549,13 @@ void renderer::increase_x(double dx) {
    * The width only increases when x becomes larger than the old width.
    */
   m_blocks[m_align].width = std::max(m_blocks[m_align].width, m_blocks[m_align].x);
+}
+
+/**
+ * Whether the background is a gradient drawn left to right
+ */
+bool renderer::horizontal_gradient() const {
+  return m_bar.background_horizontal && m_bar.background_steps.size() >= 2;
 }
 
 /**
@@ -860,7 +874,12 @@ void renderer::change_alignment(const tags::context& ctxt) {
       block.x = 0.0;
       block.y = 0.0;
       block.width = 0.;
-      fill_background();
+      // A horizontal gradient is laid under the block where flush places it,
+      // in bar coordinates: filled here, it would start over at the block's
+      // left edge
+      if (!horizontal_gradient()) {
+        fill_background();
+      }
     }
   }
 }

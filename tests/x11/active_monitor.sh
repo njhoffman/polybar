@@ -15,7 +15,9 @@
 # at the bottom, fades its background from the edges to the middle (horizontal
 # stops red, clear, red) at half opacity while inactive: without a compositor
 # the screen shows the premultiplied color, so half red at the edges and black
-# in the middle. Needs Xvfb, xrandr
+# in the middle; its center and right blocks (blank text) follow the same
+# fade, laid in bar coordinates, rather than starting it over at their own
+# left edge. Needs Xvfb, xrandr
 # and python3-xlib.
 set -u
 bin=$1
@@ -47,6 +49,11 @@ inactive-background-gradient = horizontal
 inactive-background-opacity = 0.5
 font-0 = monospace
 modules-left = k
+modules-center = wide
+modules-right = wide
+[module/wide]
+type = custom/text
+format = "          "
 [bar/w]
 monitor = L
 width = 400
@@ -99,6 +106,9 @@ near "gradient, left edge" "$(red 1)" 127
 near "gradient, middle" "$(red 200)" 0
 near "gradient, right edge" "$(red 398)" 127
 near "gradient, a quarter in" "$(red 100)" 64
+# inside the center and right blocks (about 60 px each)
+near "gradient, center block" "$(red 180)" 13
+near "gradient, right block" "$(red 350)" 95
 check "opacity, desktop 1 current" "$(xp opacity "$win")" 0.50
 check "title, RIGHTWIN active (pin-show-last)" "$(tail -1 "$d/w.out" | sed 's/%{[^}]*}//g')" "[LEFTWIN]"
 # LEFTWIN closes while R is active

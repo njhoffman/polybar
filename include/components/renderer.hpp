@@ -83,6 +83,7 @@ class renderer : public renderer_interface,
  protected:
   /// Paints the open minimum width and shrinkable regions as they are (alignment change, end of a render)
   void drop_minwidth();
+  bool horizontal_gradient() const;
   void fill_background();
   void fill_overline(rgba color, double x, double w);
   void fill_underline(rgba color, double x, double w);
