@@ -38,6 +38,10 @@ test-x11 *ARGS: build
     fi
     exec "${cmd[@]}"
 
+# clang-format on lines changed since origin/master, clang-tidy on changed .cpp (`all`: every one; or FILE...)
+lint *ARGS: build
+    common/lint.sh {{ ARGS }}
+
 # the benchmark harness's own tests
 test-bench:
     python3 -m unittest bench/test_bench.py

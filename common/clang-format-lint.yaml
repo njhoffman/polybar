@@ -1,0 +1,19 @@
+# common/lint.sh: .clang-format as clang-format 23 must read it to keep the repo's style
+# (the version upstream formats with treats POLYBAR_NS as the outer namespace, so
+# Inner indented what All does now; it kept two spaces before // namespace
+# comments and left includes in their order). Edit .clang-format, then this.
+Language: Cpp
+Standard: c++17
+BasedOnStyle: Google
+ColumnLimit: 120
+AlignAfterOpenBracket: DontAlign
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: false
+BreakConstructorInitializersBeforeComma: true
+DerivePointerAlignment: false
+PointerAlignment: Left
+NamespaceIndentation: All
+SpacesBeforeTrailingComments: 2
+IncludeBlocks: Preserve
+FixNamespaceComments: false
+SortIncludes: Never

@@ -320,12 +320,11 @@ bar::bar(connection& conn, signal_emitter& emitter, const config& config, const 
     m_log.warn("Ignoring `%s.inactive-background` (overridden by gradient inactive-background)", bs);
   }
   auto inactive_direction = parse_or_throw_direction("inactive-background-gradient");
-  auto inactive_background_opacity =
-      math_util::cap(m_conf.get(bs, "inactive-background-opacity", 1.0), 0.0, 1.0);
+  auto inactive_background_opacity = math_util::cap(m_conf.get(bs, "inactive-background-opacity", 1.0), 0.0, 1.0);
   m_inactive_background = bar_background::inactive(
       m_active_background, inactive_color, inactive_steps, inactive_direction, inactive_background_opacity);
-  m_restyle_inactive = inactive_color || !inactive_steps.empty() || inactive_direction ||
-                       inactive_background_opacity < 1.0;
+  m_restyle_inactive =
+      inactive_color || !inactive_steps.empty() || inactive_direction || inactive_background_opacity < 1.0;
   m_inactive_opacity = math_util::cap(m_conf.get(bs, "inactive-opacity", 1.0), 0.0, 1.0);
   m_track_active = m_restyle_inactive || m_inactive_opacity < 1.0;
 
