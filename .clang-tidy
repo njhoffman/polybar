@@ -44,5 +44,4 @@ CheckOptions:
 
 HeaderFilterRegex: ''
 WarningsAsErrors: ''
-AnalyzeTemporaryDtors: false
 ...
