@@ -553,7 +553,12 @@ void renderer::fill_background() {
 
   if (!m_bar.background_steps.empty()) {
     m_log.trace_x("renderer: gradient background (steps=%lu)", m_bar.background_steps.size());
-    *m_context << cairo::linear_gradient{0.0, 0.0 + m_rect.y, 0.0, 0.0 + m_rect.height, m_bar.background_steps};
+    if (m_bar.background_horizontal) {
+      *m_context << cairo::linear_gradient{
+          0.0 + m_rect.x, 0.0, 0.0 + m_rect.x + m_rect.width, 0.0, m_bar.background_steps};
+    } else {
+      *m_context << cairo::linear_gradient{0.0, 0.0 + m_rect.y, 0.0, 0.0 + m_rect.height, m_bar.background_steps};
+    }
   } else {
     m_log.trace_x("renderer: solid background #%08x", m_bar.background);
     *m_context << m_bar.background;

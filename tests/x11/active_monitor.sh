@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# tests/x11/active_monitor.sh POLYBAR: inactive-background, inactive-opacity
+# tests/x11/active_monitor.sh POLYBAR: inactive-background, inactive-opacity,
+# inactive-background-N with inactive-background-gradient and
+# inactive-background-opacity,
 # and xwindow's pin-output / pin-show-last with two monitors.
 #
 # One Xvfb screen split into two RandR monitors (L at x 0, R at x 800). The EWMH
@@ -9,7 +11,11 @@
 # _NET_WM_WINDOW_OPACITY = inactive-opacity) while desktop 1 is. A second bar
 # on L, printing (-s), has an xwindow module with pin-output: the title of the
 # active window while it is on L, the last one active on L while focus is on R
-# (pin-show-last), and label-empty once that window is gone. Needs Xvfb, xrandr
+# (pin-show-last), and label-empty once that window is gone. A third bar on L,
+# at the bottom, fades its background from the edges to the middle (horizontal
+# stops red, clear, red) at half opacity while inactive: without a compositor
+# the screen shows the premultiplied color, so half red at the edges and black
+# in the middle. Needs Xvfb, xrandr
 # and python3-xlib.
 set -u
 bin=$1
@@ -28,6 +34,19 @@ modules-left = k
 [module/k]
 type = custom/text
 format = " "
+[bar/g]
+monitor = L
+bottom = true
+width = 400
+height = 20
+background = #ff0000
+inactive-background-0 = #ff0000
+inactive-background-1 = #00ff0000
+inactive-background-2 = #ff0000
+inactive-background-gradient = horizontal
+inactive-background-opacity = 0.5
+font-0 = monospace
+modules-left = k
 [bar/w]
 monitor = L
 width = 400
@@ -59,11 +78,12 @@ sleep 1
 lw=$(cat "$d/lw"); rw=$(cat "$d/rw")
 xp active "$lw"
 "$bin" -l warning -c "$d/c.ini" t >"$d/log" 2>&1 & pids+=($!)
+"$bin" -l warning -c "$d/c.ini" g >>"$d/log" 2>&1 & pids+=($!)
 NO_COLOR=1 "$bin" -s -l warning -c "$d/c.ini" w >"$d/w.out" 2>&1 & pids+=($!)
 sleep 2
 fail=0
 bg() { xp pixel 200 10; }
-win=$(xp bar)
+win=$(xp bar t)
 check() { [[ $2 == "$3" ]] || { echo "FAIL: $1: $2, expected $3"; fail=1; }; }
 check "background, desktop 0 current" "$(bg)" ff0000
 # unset: fully opaque (only an inactive bar sets it)
@@ -72,6 +92,13 @@ check "title, LEFTWIN active" "$(tail -1 "$d/w.out" | sed 's/%{[^}]*}//g')" "[LE
 # focus moves to R: desktop 1 current, RIGHTWIN active
 xp desktop 1; xp active "$rw"; sleep 1
 check "background, desktop 1 current" "$(bg)" 0000ff
+# red channel of the gradient bar: about half at the edges, none in the middle
+red() { printf '%d' "0x$(xp pixel "$1" 390 | cut -c1-2)"; }
+near() { (($2 >= $3 - 6 && $2 <= $3 + 6)) || { echo "FAIL: $1: red $2, expected about $3"; fail=1; }; }
+near "gradient, left edge" "$(red 1)" 127
+near "gradient, middle" "$(red 200)" 0
+near "gradient, right edge" "$(red 398)" 127
+near "gradient, a quarter in" "$(red 100)" 64
 check "opacity, desktop 1 current" "$(xp opacity "$win")" 0.50
 check "title, RIGHTWIN active (pin-show-last)" "$(tail -1 "$d/w.out" | sed 's/%{[^}]*}//g')" "[LEFTWIN]"
 # LEFTWIN closes while R is active
@@ -81,6 +108,7 @@ check "title, LEFTWIN gone" "$(tail -1 "$d/w.out" | sed 's/%{[^}]*}//g')" "[none
 # back to L
 xp desktop 0; sleep 1
 check "background, desktop 0 again" "$(bg)" ff0000
+check "gradient bar, desktop 0 again" "$(xp pixel 200 390)" ff0000
 check "opacity, desktop 0 again" "$(xp opacity "$win")" 1.00
 grep -iE 'error' "$d/log" "$d/w.out" | head -3
 echo "binary: $("$bin" --version | head -1)"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""xprops.py supported | active WIN | mask WIN | pixmaps WIN | bar | window TITLE [X Y] | wallpaper | pixel X Y | desktop N | viewports X Y... | opacity WIN"""
+"""xprops.py supported | active WIN | mask WIN | pixmaps WIN | bar [NAME] | window TITLE [X Y] | wallpaper | pixel X Y | desktop N | viewports X Y... | opacity WIN"""
 import sys
 import time
 from Xlib import X, Xatom, display
@@ -33,9 +33,14 @@ elif cmd == "pixmaps":
     size = d.res_query_client_pixmap_bytes(win).bytes
     print(counts.get("PIXMAP", 0), size)
 elif cmd == "bar":
+    # the first bar window, or bar NAME's (its title is polybar-NAME_MONITOR)
+    name = sys.argv[2] if len(sys.argv) > 2 else None
     for w in root.query_tree().children:
         cls = w.get_wm_class()
-        if cls and "polybar" in cls:
+        title = w.get_wm_name() or ""
+        if isinstance(title, bytes):
+            title = title.decode(errors="replace")
+        if cls and "polybar" in cls and (name is None or title.startswith("polybar-" + name + "_")):
             print(hex(w.id))
             break
 elif cmd == "wallpaper":

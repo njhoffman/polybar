@@ -210,6 +210,8 @@ struct bar_settings {
   rgba background{0xFF000000};
   rgba foreground{0xFFFFFFFF};
   vector<rgba> background_steps;
+  // background_steps drawn left to right (background-gradient = horizontal)
+  bool background_horizontal{false};
 
   line_settings underline{};
   line_settings overline{};

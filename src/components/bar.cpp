@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "components/bar_background.hpp"
 #include "components/config.hpp"
 #include "components/font_slots.hpp"
 #include "components/renderer.hpp"
@@ -288,14 +289,40 @@ bar::bar(connection& conn, signal_emitter& emitter, const config& config, const 
     m_opts.background = parse_or_throw_color("background", m_opts.background);
   }
 
+  // Gradient direction: vertical (top to bottom) or horizontal (left to right)
+  const auto parse_or_throw_direction = [&](const string& key) -> std::optional<bool> {
+    if (!m_conf.has(bs, key)) {
+      return std::nullopt;
+    }
+    auto name = m_conf.get(bs, key);
+    auto horizontal = bar_background::parse_direction(name);
+    if (!horizontal) {
+      throw application_error(
+          sstream() << "Failed to set " << key << " (reason: '" << name << "' is not vertical or horizontal)");
+    }
+    return horizontal;
+  };
+  m_opts.background_horizontal = parse_or_throw_direction("background-gradient").value_or(false);
+
   // Inactive monitor styling
-  m_active_background = m_opts.background;
-  m_active_background_steps = m_opts.background_steps;
+  m_active_background = {m_opts.background, m_opts.background_steps, m_opts.background_horizontal};
+  std::optional<rgba> inactive_color;
   if (m_conf.has(bs, "inactive-background")) {
-    m_inactive_background = parse_or_throw_color("inactive-background", m_opts.background);
+    inactive_color = parse_or_throw_color("inactive-background", m_opts.background);
   }
+  auto inactive_steps = m_conf.get_list<rgba>(bs, "inactive-background", {});
+  if (!inactive_steps.empty() && inactive_color) {
+    m_log.warn("Ignoring `%s.inactive-background` (overridden by gradient inactive-background)", bs);
+  }
+  auto inactive_direction = parse_or_throw_direction("inactive-background-gradient");
+  auto inactive_background_opacity =
+      math_util::cap(m_conf.get(bs, "inactive-background-opacity", 1.0), 0.0, 1.0);
+  m_inactive_background = bar_background::inactive(
+      m_active_background, inactive_color, inactive_steps, inactive_direction, inactive_background_opacity);
+  m_restyle_inactive = inactive_color || !inactive_steps.empty() || inactive_direction ||
+                       inactive_background_opacity < 1.0;
   m_inactive_opacity = math_util::cap(m_conf.get(bs, "inactive-opacity", 1.0), 0.0, 1.0);
-  m_track_active = m_inactive_background.has_value() || m_inactive_opacity < 1.0;
+  m_track_active = m_restyle_inactive || m_inactive_opacity < 1.0;
 
   // Load foreground
   m_opts.foreground = parse_or_throw_color("foreground", m_opts.foreground);
@@ -919,14 +946,11 @@ void bar::update_active_monitor(bool render) {
   m_monitor_active = active;
   m_log.trace("bar: monitor %s is %s", m_opts.monitor->name, active ? "active" : "inactive");
 
-  if (m_inactive_background) {
-    if (active) {
-      m_opts.background = m_active_background;
-      m_opts.background_steps = m_active_background_steps;
-    } else {
-      m_opts.background = *m_inactive_background;
-      m_opts.background_steps.clear();
-    }
+  if (m_restyle_inactive) {
+    const auto& style = active ? m_active_background : m_inactive_background;
+    m_opts.background = style.color;
+    m_opts.background_steps = style.steps;
+    m_opts.background_horizontal = style.horizontal;
     if (render && !m_lastinput.empty()) {
       parse(string{m_lastinput}, true);
     }

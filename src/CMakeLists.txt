@@ -58,6 +58,7 @@ set(POLY_SOURCES
   ${src_dir}/cairo/utils.cpp
 
   ${src_dir}/components/bar.cpp
+  ${src_dir}/components/bar_background.cpp
   ${src_dir}/components/builder.cpp
   ${src_dir}/components/cli.cpp
   ${src_dir}/components/command_line.cpp

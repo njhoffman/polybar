@@ -5,6 +5,7 @@
 #include <set>
 
 #include "common.hpp"
+#include "components/bar_background.hpp"
 #include "components/eventloop.hpp"
 #include "components/types.hpp"
 #include "errors.hpp"
@@ -114,14 +115,14 @@ class bar : public xpp::event::sink<evt::button_press, evt::expose, evt::propert
 
   /*
    * Styling for a bar whose monitor is not the active one (the one showing
-   * the current desktop): inactive-background and inactive-opacity. Tracked
-   * only when either is set.
+   * the current desktop): inactive-background (and -N, -gradient, -opacity)
+   * and inactive-opacity. Tracked only when one is set.
    */
   bool m_track_active{false};
   bool m_monitor_active{true};
-  rgba m_active_background{};
-  vector<rgba> m_active_background_steps{};
-  std::optional<rgba> m_inactive_background{};
+  bool m_restyle_inactive{false};
+  bar_background::style m_active_background{};
+  bar_background::style m_inactive_background{};
   double m_inactive_opacity{1.0};
   std::set<mousebtn> m_dblclicks;
 
