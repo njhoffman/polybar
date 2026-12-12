@@ -37,6 +37,14 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.57] - 2026-12-12
+### Added
+- A documentation page, Inactive monitors and background gradients, for the `inactive-*` keys and `background-gradient`, and why module backgrounds should use `%{B-}`.
+### Fixed
+- A single `background-0` (or `inactive-background-0`) is a solid color; it left the bar unpainted.
+- A vertical background gradient runs over the whole bar below a top border; it ended early by the border's size.
+- `.clang-tidy` no longer has `AnalyzeTemporaryDtors`, which current clang-tidy rejects, running no checks at all.
+
 ## [3.7.2-nh.56] - 2026-12-12
 ### Fixed
 - A horizontal background gradient runs across the whole bar under the center and right modules too; each of those blocks started it over from its own left edge, so an edge-to-middle fade showed solid behind the first center module and darkened toward the middle on the right.
