@@ -37,6 +37,11 @@ by [@stringlapse](https://github.com/stringlapse).
 - `internal/tray`: Client windows that unmap themselves while still `XEMBED_MAPPED` (some Wine apps) are mapped again instead of disappearing
   ([`#3253`](https://github.com/polybar/polybar/pull/3253), [`#3082`](https://github.com/polybar/polybar/issues/3082)).
 
+## [3.7.2-nh.55] - 2026-12-12
+### Added
+- `background-gradient = horizontal` draws the `background-N` stops left to right instead of top to bottom (`vertical`, the default).
+- An inactive bar (see `inactive-background`) has its own gradient: `inactive-background-N` stops, which replace the active ones outright, and `inactive-background-gradient` for their direction (the active one by default). `inactive-background-opacity` (0.0-1.0) multiplies the alpha of the inactive background, every stop included; set on its own, it fades the bar's own background and leaves the modules alone, unlike `inactive-opacity`. For example, `inactive-background-0 = #040f19`, `inactive-background-1 = #00040f19`, `inactive-background-2 = #040f19` with `inactive-background-gradient = horizontal` fades from the ends of the bar to nothing in the middle.
+
 ## [3.7.2-nh.54] - 2026-12-10
 ### Added
 - Shrinkable text: what a script prints between `%{S}` and `%{S-}` is cut, with an ellipsis, when the left modules would otherwise push the center ones (or the right ones, without a center), and only as far as needed. `%{S+}` in it marks a point to keep in view, so the start is cut too. Clickable areas move with their contents (see the Shrinkable text page).
