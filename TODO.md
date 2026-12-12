@@ -6,7 +6,7 @@ survey of the source, the upstream `hotfix/3.7.3` branch, and the upstream track
 what the local config (`~/.config/polybar`: i3, xwindow, pulseaudio, network, date, cpu,
 memory, 14 custom/script modules, bars run with `-r`, narrow bars via `inherit`) uses.
 
-Reviewed: 2026-12-03
+Reviewed: 2026-12-12
 
 Work continues on minerva (`~/ghq/github.com/njhoffman/polybar`); see `CLAUDE.md` for build, test and release notes.
 
@@ -99,6 +99,15 @@ Found while adding the config's gpu sparkline and steadying the cpu label (`~/.c
     The bar's command line is in `/proc/PID/cmdline` (`--list-pids` already prints it); pass its `-c` to `--list-modules`. Done in 3.7.2-nh.49 as `polybar-msg --list-modules [PID]`: each running bar's `-c` and bar from `/proc/PID/cmdline` (`cli::parse_invocation`), read with its `/proc/PID/environ`, since the user's bars take their module lists from launch.sh's variables; checked in bash and zsh (zpty) against the two running bars.
 - [ ] **A `lint` recipe.** (p3) [chore] (added 2026-12-04) The justfile has none, so `test-progress lint` (and `just lint`) has nothing to run here (2026-12-04).
     The repo already has `.clang-format` and `.clang-tidy`: a `lint` recipe running `clang-format --dry-run --Werror` over the changed or all `src/`, `include/` and `tests/` files, and `run-clang-tidy -p build` (rofi's justfile has one to copy), would let test-progress read it as findings per file, new and fixed since the last lint.
+
+## 12. Bar background (2026-12-12)
+
+- [ ] **Document the inactive-monitor keys.** (p2) [docs] (added 2026-12-12) `inactive-background`, `-N`, `-gradient`, `-opacity`, `inactive-opacity` and `background-gradient` are only in CHANGELOG.md.
+    Fork features such as shrinkable text and format-minwidth have a page under `doc/user/`; these keys have none, and the generated man page does not list them. A `doc/user/inactive-monitor.rst` (how "active" is decided from `_NET_CURRENT_DESKTOP`/`_NET_DESKTOP_VIEWPORT`, precedence of the keys, the edge-to-middle fade example, the need for a compositor) linked from `doc/index.rst`.
+- [ ] **A one-stop gradient paints nothing.** (p3) [bug] (added 2026-12-12) `background-0` alone (or `inactive-background-0` alone) leaves the bar unpainted.
+    `cairo::context::operator<<(linear_gradient)` (`include/cairo/context.hpp`) only sets a source for 2+ stops, so `renderer::fill_background` paints with whatever source the context had. Treat one stop as a solid color (in bar.cpp when loading, or in the renderer); upstream has the same behavior.
+- [ ] **Vertical gradient ends at the bar height, not the inner area's bottom.** (p3) [bug] (added 2026-12-12) `renderer::fill_background` passes `y2 = m_rect.height` instead of `m_rect.y + m_rect.height`.
+    With `border-top-size` the vertical gradient ends that many pixels early (the bottom bar has a 2 px top border). Upstream code; check against a bar with a thick top border on Xvfb before changing (`xprops.py pixel`).
 
 ## Completed
 
